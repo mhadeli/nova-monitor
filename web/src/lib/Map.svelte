@@ -5,6 +5,7 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { Protocol } from 'pmtiles';
+	import { asset } from '$app/paths';
 	import { onMount, tick } from 'svelte';
 	import Details from './Details.svelte';
 	import {
@@ -241,7 +242,7 @@
 			sources: {
 				basemap: {
 					type: 'vector',
-					url: `pmtiles://${location.origin}/data/basemap.pmtiles`,
+					url: `pmtiles://${location.origin}${asset('data/basemap.pmtiles')}`,
 					attribution:
 						'<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'
 				},
@@ -253,7 +254,7 @@
 					maxzoom: 9,
 					attribution: 'Radar: <a href="https://radar.weather.gov">National Weather Service</a>'
 				},
-				areas: { type: 'geojson', data: '/data/areas.geojson' },
+				areas: { type: 'geojson', data: asset('data/areas.geojson') },
 				dots: { type: 'geojson', data: layers.crime ? dots(layers.crime) : EMPTY },
 				story: { type: 'geojson', data: story },
 				...Object.fromEntries(

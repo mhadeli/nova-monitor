@@ -1,8 +1,0 @@
-{
-	// The site on Cloudflare. Pages come from build/, and worker.js answers for everything else.
-	"name": "nova-monitor",
-	"main": "worker.js",
-	"compatibility_date": "2026-12-01",
-	"assets": { "directory": "build" },
-	"r2_buckets": [{ "binding": "BUCKET", "bucket_name": "nova-monitor" }]
-}

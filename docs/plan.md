@@ -62,7 +62,7 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 
 | Layer | Source | Refresh | Access |
 |---|---|---|---|
-| Weather alerts | National Weather Service API | Hourly | No key |
+| Weather alerts | National Weather Service API | 1 min | No key, loaded by the browser, with an hourly copy as backup |
 | Stream levels | USGS Water Data API | Hourly | Free key |
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
@@ -170,7 +170,7 @@ Runs after each successful fetch and writes:
 | `brief/latest.json` | Today's brief | 1 hour |
 | `tiles/*.pmtiles` | Basemap and large static layers | Long |
 
-Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` every 5 minutes. Place pages are rebuilt nightly so they work in search results and link previews.
+Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` every 5 minutes, and the National Weather Service for alerts every minute. Place pages are rebuilt nightly so they work in search results and link previews.
 
 ### Failure behaviour
 
@@ -210,15 +210,15 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 | Pipelines | Python, Dagster, httpx, pydantic | Schedules, retries and lineage in one place; a portfolio choice |
 | Storage | PostgreSQL + PostGIS | Spatial joins to areas, history for baselines |
 | Transformations | dbt views and data tests | A failed test blocks publishing |
-| Published data | Cloudflare R2 + CDN | No egress fees, survives traffic spikes |
+| Published data | Files on GitHub Pages, next to the site | One place; move to Cloudflare R2 near 100 GB of traffic a month |
 | Basemap | Protomaps (one PMTiles file) | Self-hosted, no tile server, fully styleable |
 | Map | MapLibre GL JS, TypeScript | Open, fast, works with PMTiles |
 | Site | SvelteKit, static build | Three static screens, small pages |
 | Charts | Observable Plot | Clean defaults, small API |
 | AI brief | Any small LLM with structured output | It only rewrites; a cheap model is enough |
-| Hosting | Cloudflare Workers (site) and R2 (data files) | Free at this size |
-| Runner | GitHub Actions: hourly, daily and weekly runs, with the database saved to R2 between them | Free for a public repo. Move to a small server with Docker Compose if alerts must be faster |
-| Delivery | GitHub Actions for tests, Cloudflare for the site | A merge to `main` deploys |
+| Hosting | GitHub Pages | Free, no keys |
+| Runner | GitHub Actions, every hour, with the database kept in its cache between runs | Free for a public repo. Move to a small server with Docker Compose if news and creeks must be faster |
+| Delivery | GitHub Actions | Tests, and a merge to `main` deploys |
 | Monitoring | Healthchecks-style ping per run, uptime check on the site | Know when it stops |
 | Tooling | uv, ruff, pytest | Standard |
 
@@ -361,7 +361,7 @@ nova-monitor/
 | The project grows too big | No new layers until version 1 is live; tiers are in order |
 | Hosting costs rise | The site is files on a CDN; set a monthly limit on the LLM |
 | The site looks cluttered as layers grow | Few layers on by default, the rest in the picker; one color family per layer |
-| GitHub runs are late, skipped or turned off | Every layer shows its age; the site stays up on its last files; the database is in R2, ready to load on a server |
+| GitHub runs are late, skipped or turned off | Every layer shows its age; the site stays up on its last files; weather alerts and radar don't depend on them |
 
 ## After launch
 

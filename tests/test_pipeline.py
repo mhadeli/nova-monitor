@@ -18,6 +18,7 @@ from pipelines.connectors import (
     usgs,
     zillow,
 )
+from pipelines.due import due
 
 NOW = datetime.now(UTC)
 
@@ -137,6 +138,29 @@ def test_a_failed_fetch_is_logged_and_changes_nothing(run_job, levels, db, monke
     ok, error = db.execute("select ok, error from raw.runs order by id desc limit 1").fetchone()
     assert not ok and "got 0 records" in error
     assert db.execute("select count(*) from raw.readings").fetchone()[0] > 0
+
+
+def test_a_source_is_due_when_its_time_has_passed_or_it_failed(db):
+    def ran(source, hours_ago, ok=True):
+        db.execute(
+            "insert into raw.runs (source, started_at, finished_at, ok) values (%s, %s, %s, %s)",
+            [source, NOW, NOW - timedelta(hours=hours_ago), ok],
+        )
+
+    assert set(due(NOW)) == set(runner.SOURCES), "with no history, all of them"
+    for source in runner.SOURCES:
+        ran(source, 0)
+    assert due(NOW) == []
+    db.execute("truncate raw.runs")
+    ran("nws", 0.9)
+    ran("usgs", 0.2)
+    ran("fairfax_police", 23.8)
+    ran("loudoun_sheriff", 20)
+    ran("prince_william_police", 30)
+    ran("prince_william_police", 0.1, ok=False)
+    for source in ("gdelt", "county_news", "zillow"):
+        ran(source, 0)
+    assert due(NOW) == ["nws", "fairfax_police", "prince_william_police"]
 
 
 def test_crime_covers_the_last_7_full_days(run_job, sample, tmp_path, db):

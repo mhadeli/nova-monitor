@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { asset } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
 		age,
 		CRIMES,
 		current,
+		liveAlerts,
 		MEASURES,
 		NO_CRIME_DATA,
 		PANELS,
@@ -43,11 +45,27 @@
 		}).length
 	);
 
+	// Straight from the National Weather Service, because a flood warning can't wait for our hourly copy.
+	const ALERTS = 'https://api.weather.gov/alerts/active?area=VA&status=actual';
+
+	async function get(url: string) {
+		const response = await fetch(url, { cache: 'no-cache' });
+		if (!response.ok) throw new Error(response.statusText);
+		return response.json();
+	}
+
+	async function alerts() {
+		const [raw, counties] = await Promise.all([get(ALERTS), get(asset('data/areas.geojson'))]);
+		return liveAlerts(raw, counties, new Date());
+	}
+
 	async function load(key: Key) {
 		try {
-			const response = await fetch(`/data/live/${key}.geojson`, { cache: 'no-cache' });
-			if (!response.ok) throw new Error(response.statusText);
-			const layer = await response.json();
+			const copy = () => get(asset(`data/live/${key}.geojson`));
+			const layer: Layer = await (key === 'weather' ? alerts().catch(copy) : copy());
+			// the hourly copy can be older than the live alerts we already have
+			const have = loaded[key]?.updated_at ?? 0;
+			if (new Date(layer.updated_at) < new Date(have)) return;
 			loaded = { ...loaded, [key]: layer }; // after the wait: other layers load at the same time
 			failed[key] = false;
 		} catch {
@@ -82,7 +100,10 @@
 		tick();
 		const timers = [
 			setInterval(refresh, 300_000),
-			setInterval(() => (now = new Date()), 60_000), // alerts end on time between downloads
+			setInterval(() => {
+				now = new Date(); // alerts end on time between downloads
+				if (!document.hidden) load('weather');
+			}, 60_000),
 			setInterval(tick, 1000)
 		];
 		return () => timers.forEach(clearInterval);

@@ -99,8 +99,8 @@ const crime = {
 
 /** Serve this data and nothing else: no base map, no outside requests. */
 async function open(page: Page, files: Record<string, object>) {
-	await page.route(/\/data\/|protomaps|noaa\.gov/, (route) => {
-		const name = route.request().url().match(/live\/(\w+)\.geojson/)?.[1] ?? '';
+	await page.route(/\/data\/|protomaps|noaa\.gov|weather\.gov/, (route) => {
+		const name = route.request().url().match(/(\w+)(?:\.geojson|\?)/)?.[1] ?? '';
 		return files[name] ? route.fulfill({ json: files[name] }) : route.fulfill({ status: 404 });
 	});
 	await page.goto('/');
@@ -181,6 +181,29 @@ test('says so when data is old, and hides alerts that have ended', async ({ page
 	await expect(page.getByText(/Not updated since/)).toBeVisible();
 	await expect(page.getByText('5 of 6 sources out of date')).toBeVisible(); // four have no file
 	await expect(page.getByText('None were in effect at the last update')).toBeVisible();
+});
+
+test('alerts come straight from the weather service when it answers', async ({ page }) => {
+	const { geometry, properties: p } = alert;
+	const live = {
+		id: '2',
+		'@id': p.source_url,
+		event: 'Flash Flood Warning',
+		severity: 'Severe',
+		messageType: 'Alert',
+		sent: p.observed_at,
+		ends: p.expires_at,
+		geocode: { SAME: ['051107'] }
+	};
+	await open(page, {
+		active: { features: [{ geometry, properties: live }] },
+		areas: { features: [{ geometry, properties: { GEOID: '51107', NAME: 'Loudoun County' } }] },
+		weather: layer(45, [alert])
+	});
+	const weather = page.getByRole('region', { name: 'Weather and floods' });
+	await expect(weather).toContainText('Flash Flood Warning');
+	await expect(weather).toContainText('Just now');
+	await expect(weather).toContainText('1 in effect'); // not the hourly copy too
 });
 
 test('one source failing does not hide the other', async ({ page }) => {
