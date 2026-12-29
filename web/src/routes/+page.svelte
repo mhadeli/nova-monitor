@@ -57,7 +57,6 @@
 
 	async function refresh() {
 		await Promise.all(PANELS.map(({ key }) => load(key)));
-		now = new Date();
 	}
 
 	function tick() {
@@ -81,7 +80,11 @@
 		listOpen = matchMedia('(min-width: 901px)').matches;
 		refresh();
 		tick();
-		const timers = [setInterval(refresh, 60_000), setInterval(tick, 1000)];
+		const timers = [
+			setInterval(refresh, 300_000),
+			setInterval(() => (now = new Date()), 60_000), // alerts end on time between downloads
+			setInterval(tick, 1000)
+		];
 		return () => timers.forEach(clearInterval);
 	});
 </script>

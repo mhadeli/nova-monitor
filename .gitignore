@@ -17,6 +17,7 @@ logs/
 node_modules/
 web/.svelte-kit/
 web/build/
+web/.wrangler/
 web/static/data/
 web/test-results/
 web/playwright-report/

@@ -1,7 +1,9 @@
 -include .env
 export
 
-.PHONY: setup basemap pipeline update web check
+.PHONY: setup basemap pipeline update save load web check
+
+SOURCES = nws usgs fairfax_police prince_william_police loudoun_sheriff gdelt county_news zillow
 
 setup: .env ## Install everything, start the database, load boundaries
 	uv sync
@@ -23,11 +25,17 @@ basemap: ## Download the background map (about 65 MB). Repeat every few months.
 pipeline: ## Run the schedules, with the Dagster screen at localhost:3000
 	uv run dagster dev
 
-update: ## Fetch and publish every source once
-	@failed=; for source in nws usgs fairfax_police prince_william_police loudoun_sheriff gdelt county_news zillow; do \
+update: ## Fetch and publish every source once, or only some: make update SOURCES="nws usgs"
+	@failed=; for source in $(SOURCES); do \
 		uv run dagster job execute -m pipelines.definitions -j update_$$source || failed="$$failed $$source"; \
 	done; \
 	if [ -n "$$failed" ]; then echo "Failed, so their last good data stays up:$$failed"; exit 1; fi
+
+save: ## Write the database to standard output
+	@docker compose exec -T db pg_dump -U $(PGUSER) -d $(PGDATABASE) -n raw -Fc
+
+load: ## Fill a new, empty database from standard input
+	@docker compose exec -T db pg_restore -U $(PGUSER) -d $(PGDATABASE) --exit-on-error
 
 web: ## Run the site at localhost:5173
 	npm --prefix web run dev

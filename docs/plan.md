@@ -62,14 +62,14 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 
 | Layer | Source | Refresh | Access |
 |---|---|---|---|
-| Weather alerts | National Weather Service API | 5 min | No key |
-| Stream levels | USGS Water Data API | 15 min | Free key |
+| Weather alerts | National Weather Service API | Hourly | No key |
+| Stream levels | USGS Water Data API | Hourly | Free key |
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
 | Crime | Fairfax and Prince William county police, Loudoun Sheriff | Daily | Counted differently, don't compare |
 | Rain radar | National Weather Service map service | 5 min | No key, loaded by the browser |
-| Local news | GDELT, an open index of headlines | 30 min | No key, often busy |
-| Police and county news | Fairfax County Police and Loudoun County feeds | 30 min | RSS |
+| Local news | GDELT, an open index of headlines | Hourly | No key, often busy |
+| Police and county news | Fairfax County Police and Loudoun County feeds | Hourly | RSS |
 
 School results were built and then dropped in December 2026: they change once a year and don't fit a live dashboard. The code is in the Git history (branch `dashboard`).
 
@@ -165,12 +165,12 @@ Runs after each successful fetch and writes:
 
 | File | Content | Cache |
 |---|---|---|
-| `live/{layer}.geojson` | Current events for one layer | 1 min |
+| `live/{layer}.geojson` | Current events for one layer | Checked on every load |
 | `places/{area_id}.json` | Everything for one place page | 1 hour |
 | `brief/latest.json` | Today's brief | 1 hour |
 | `tiles/*.pmtiles` | Basemap and large static layers | Long |
 
-Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` once a minute. Place pages are rebuilt nightly so they work in search results and link previews.
+Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` every 5 minutes. Place pages are rebuilt nightly so they work in search results and link previews.
 
 ### Failure behaviour
 
@@ -216,8 +216,9 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 | Site | SvelteKit, static build | Three static screens, small pages |
 | Charts | Observable Plot | Clean defaults, small API |
 | AI brief | Any small LLM with structured output | It only rewrites; a cheap model is enough |
-| Hosting | Cloudflare Pages (site), one small VPS with Docker Compose (database and runner) | Two moving parts |
-| Delivery | GitHub Actions | Tests, deploy, nightly place-page build |
+| Hosting | Cloudflare Workers (site) and R2 (data files) | Free at this size |
+| Runner | GitHub Actions: hourly, daily and weekly runs, with the database saved to R2 between them | Free for a public repo. Move to a small server with Docker Compose if alerts must be faster |
+| Delivery | GitHub Actions for tests, Cloudflare for the site | A merge to `main` deploys |
 | Monitoring | Healthchecks-style ping per run, uptime check on the site | Know when it stops |
 | Tooling | uv, ruff, pytest | Standard |
 
@@ -358,9 +359,9 @@ nova-monitor/
 | Terms limit reuse | Check before any code and document per source |
 | The LLM makes a mistake | It only rewrites; check every number; fall back to the template |
 | The project grows too big | No new layers until version 1 is live; tiers are in order |
-| Hosting costs rise | The site is files on a CDN; set a monthly limit on the VPS and LLM |
+| Hosting costs rise | The site is files on a CDN; set a monthly limit on the LLM |
 | The site looks cluttered as layers grow | Few layers on by default, the rest in the picker; one color family per layer |
-| The VPS dies | Nightly backup to object storage; the site stays up on its last files |
+| GitHub runs are late, skipped or turned off | Every layer shows its age; the site stays up on its last files; the database is in R2, ready to load on a server |
 
 ## After launch
 

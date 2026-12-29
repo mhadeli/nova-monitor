@@ -2,6 +2,8 @@
 #   tables      raw tables the connector fills
 #   model       dbt model that is published
 #   layer       published file: live/<layer>.geojson (sources can share a model and its layer)
+#   cron        for "make pipeline". The live site follows .github/workflows/update.yml, which runs
+#               hourly, daily or weekly, so stale_after_minutes leaves room for a late or missed run
 #   min_rows    fewer records than this means the fetch failed (0 = empty is normal)
 nws:
   name: National Weather Service
@@ -11,7 +13,7 @@ nws:
   model: weather_alerts
   layer: weather
   cron: "*/5 * * * *"
-  stale_after_minutes: 20
+  stale_after_minutes: 150
   min_rows: 0
 
 usgs:
@@ -22,7 +24,7 @@ usgs:
   model: stream_levels
   layer: streams
   cron: "*/15 * * * *"
-  stale_after_minutes: 60
+  stale_after_minutes: 150
   min_rows: 20
 
 fairfax_police:
@@ -77,7 +79,7 @@ county_news:
   model: official_updates
   layer: official
   cron: "*/30 * * * *"
-  stale_after_minutes: 120
+  stale_after_minutes: 150
   min_rows: 10
 
 zillow:
