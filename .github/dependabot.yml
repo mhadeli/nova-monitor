@@ -8,6 +8,10 @@ updates:
     directory: /web
     schedule: { interval: monthly }
     groups: { web: { patterns: ["*"] } }
+    # svelte-check supports TypeScript 7 only experimentally. Remove this once it is stable.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
