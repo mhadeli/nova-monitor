@@ -1,4 +1,5 @@
-/* Every color, size and font on the site. The map reads the colors from here too. */
+/* Every color, size and font on the site, and the few styles that components share. The map reads
+   the colors from here too. */
 :root {
 	color-scheme: light dark;
 
@@ -86,6 +87,39 @@ a {
 button {
 	font: inherit;
 	color: inherit;
+}
+
+.soft {
+	color: var(--ink-soft);
+}
+
+/* in the color that is set as --color */
+.dot {
+	display: inline-block;
+	flex: none;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--color);
+}
+
+/* starts with a dot: green when up to date, amber when stale */
+.status::before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--fresh);
+}
+
+.status.stale {
+	font-weight: 600;
+}
+
+.status.stale::before {
+	background: var(--watch);
 }
 
 :focus-visible {

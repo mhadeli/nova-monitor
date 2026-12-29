@@ -1,16 +1,8 @@
 <script lang="ts">
-	import {
-		ago,
-		clock,
-		crimeColor,
-		day,
-		dollars,
-		movement,
-		unwrap,
-		yearly,
-		type Item,
-		type Layer
-	} from './layers.ts';
+	import { crimeColor } from './crime.ts';
+	import { movement } from './describe.ts';
+	import { ago, clock, day, dollars, plural, unwrap, yearly } from './format.ts';
+	import type { Item, Layer } from './layers.ts';
 
 	let { item, layer, now }: { item: Item; layer: Layer; now: Date } = $props();
 
@@ -43,7 +35,7 @@
 			<p class="text">{unwrap(alert.description)}</p>
 		</details>
 	{/if}
-	<p class="source">
+	<p class="source soft">
 		Issued {clock(alert.observed_at, now)} ·
 		<a href={alert.source_url}>{source.name} record</a>
 	</p>
@@ -55,14 +47,14 @@
 	<p class="soft">
 		Height above this gauge's own zero mark. Compare it with itself, not with other gauges.
 	</p>
-	<p class="source">
+	<p class="source soft">
 		Measured {clock(stream.observed_at, now)} · near {stream.area_name} ·
 		<a href={stream.source_url}>{source.name}</a>
 	</p>
 {:else if item.key === 'crime'}
 	{const crime = $derived(item.properties)}
 	<h3>{crime.name}</h3>
-	<p class="figure">{crime.reports} {crime.reports === 1 ? 'report' : 'reports'}</p>
+	<p class="figure">{plural(crime.reports, 'report')}</p>
 	<p class="soft">
 		{day(crime.first_day)} to {day(crime.last_day)}, for the whole area. The dots don't show where
 		they happened.
@@ -80,7 +72,7 @@
 	<p class="soft">
 		{COVERAGE[crime.source]} Busy places get more reports, so this is not a measure of safety.
 	</p>
-	<p class="source"><a href={source.url}>{source.name}</a></p>
+	<p class="source soft"><a href={source.url}>{source.name}</a></p>
 {:else if item.key === 'homes'}
 	{const home = $derived(item.properties)}
 	<h3>{home.name}</h3>
@@ -98,7 +90,7 @@
 			{/if}
 		</tbody>
 	</table>
-	<p class="source">Estimates by <a href={source.url}>{source.name}</a></p>
+	<p class="source soft">Estimates by <a href={source.url}>{source.name}</a></p>
 {:else}
 	{const story = $derived(item.properties)}
 	<h3>{story.title}</h3>
@@ -110,7 +102,7 @@
 			{item.key === 'official' ? 'county' : 'region'} is outlined.
 		{/if}
 	</p>
-	<p class="source">
+	<p class="source soft">
 		{ago(story.observed_at, now)} ·
 		<a href={story.source_url} target="_blank" rel="noopener">Read it at {story.outlet}</a>
 	</p>
@@ -123,11 +115,6 @@
 		font-size: var(--text-title);
 		font-weight: 680;
 		line-height: 1.3;
-	}
-
-	.soft,
-	.source {
-		color: var(--ink-soft);
 	}
 
 	.severity {
@@ -177,11 +164,6 @@
 	}
 
 	.dot {
-		display: inline-block;
-		width: 9px;
-		height: 9px;
 		margin-right: var(--space-2);
-		border-radius: 50%;
-		background: var(--color);
 	}
 </style>
