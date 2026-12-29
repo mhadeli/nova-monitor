@@ -1,0 +1,69 @@
+/* Every color, size and font on the site. The map reads the colors from here too. */
+:root {
+	color-scheme: light dark;
+
+	--paper: light-dark(#fbfbf9, #15181a);
+	--ink: light-dark(#16191b, #eceeee);
+	--ink-soft: light-dark(#5a6266, #a3acb0);
+	--rule: light-dark(#dcdedb, #30363a);
+	--accent: light-dark(#1d5673, #7dbbda);
+	--accent-wash: light-dark(#e9f0f3, #1f2c33);
+
+	/* Severity is the only other use of color. The three differ in lightness as well as hue,
+	   and a word always sits beside them. */
+	--notice: light-dark(#6f7a80, #8b979d);
+	--watch: light-dark(#c07a00, #e9a93a);
+	--warning: light-dark(#a82a0c, #ff7d57);
+
+	--font: 'Inter Variable', system-ui, sans-serif;
+	--text-small: 0.8125rem;
+	--text-body: 0.9375rem;
+	--text-title: 1.0625rem;
+	--text-masthead: 1.75rem;
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 16px;
+	--space-4: 24px;
+	--space-5: 32px;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font: var(--text-body) / 1.5 var(--font);
+	font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+p,
+ul {
+	margin: 0;
+	padding: 0;
+}
+
+ul {
+	list-style: none;
+}
+
+a {
+	color: var(--accent);
+}
+
+button {
+	font: inherit;
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}

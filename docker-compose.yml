@@ -1,0 +1,20 @@
+services:
+  db:
+    # postgis/postgis has no arm64 build; this one covers Apple silicon and x86 servers
+    image: imresamu/postgis:17-3.5
+    environment:
+      POSTGRES_USER: ${PGUSER}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+      POSTGRES_DB: ${PGDATABASE}
+    ports:
+      - "127.0.0.1:${PGPORT}:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP: the image's first-run setup server only listens on the socket
+      test: pg_isready -h 127.0.0.1 -U ${PGUSER} -d ${PGDATABASE}
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:

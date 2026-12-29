@@ -1,0 +1,17 @@
+version: 2
+
+# One dbt source per connector, so Dagster links each fetch to the models that use it.
+sources:
+  - name: reference
+    schema: raw
+    tables:
+      - name: areas
+  - name: nws
+    schema: raw
+    tables:
+      - name: events
+  - name: usgs
+    schema: raw
+    tables:
+      - name: places
+      - name: readings

@@ -1,0 +1,26 @@
+# The source registry. Each key matches a file in pipelines/connectors/.
+#   tables      raw tables the connector fills
+#   model       dbt model that is published
+#   layer       published file: live/<layer>.geojson
+#   min_rows    fewer records than this means the fetch failed (0 = empty is normal)
+nws:
+  name: National Weather Service
+  url: https://www.weather.gov/lwx/
+  license: Public domain (US government)
+  tables: [events]
+  model: weather_alerts
+  layer: weather
+  cron: "*/5 * * * *"
+  stale_after_minutes: 20
+  min_rows: 0
+
+usgs:
+  name: U.S. Geological Survey
+  url: https://waterdata.usgs.gov/
+  license: Public domain (US government), provisional data
+  tables: [places, readings]
+  model: stream_levels
+  layer: streams
+  cron: "*/15 * * * *"
+  stale_after_minutes: 60
+  min_rows: 20

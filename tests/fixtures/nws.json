@@ -1,0 +1,386 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.2858e63c2056149d5e418c00e38840004b1af945.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.58,
+       38.77
+      ],
+      [
+       -77.52,
+       38.75
+      ],
+      [
+       -77.49,
+       38.72
+      ],
+      [
+       -77.46,
+       38.71
+      ],
+      [
+       -77.44,
+       38.73
+      ],
+      [
+       -77.41,
+       38.75
+      ],
+      [
+       -77.39,
+       38.75
+      ],
+      [
+       -77.37,
+       38.71
+      ],
+      [
+       -77.36,
+       38.73
+      ],
+      [
+       -77.32,
+       38.71
+      ],
+      [
+       -77.33,
+       38.7
+      ],
+      [
+       -77.37,
+       38.68
+      ],
+      [
+       -77.43,
+       38.67
+      ],
+      [
+       -77.49,
+       38.63
+      ],
+      [
+       -77.54,
+       38.56
+      ],
+      [
+       -77.57,
+       38.61
+      ],
+      [
+       -77.63,
+       38.72
+      ],
+      [
+       -77.58,
+       38.77
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.2858e63c2056149d5e418c00e38840004b1af945.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.2858e63c2056149d5e418c00e38840004b1af945.001.1",
+    "areaDesc": "Prince William, VA; City of Manassas, VA",
+    "geocode": {
+     "SAME": [
+      "051153",
+      "051683"
+     ],
+     "UGC": [
+      "VAC153",
+      "VAC683"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/VAC153",
+     "https://api.weather.gov/zones/county/VAC683"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.cb433dc57ea2cd9bc6702e1dfe0bf0e4fc9ada35.002.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.cb433dc57ea2cd9bc6702e1dfe0bf0e4fc9ada35.002.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-12-28T18:47:00-05:00"
+     },
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.b864534a1df6e5657bbb43cd239bd5b8aeb190d8.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.b864534a1df6e5657bbb43cd239bd5b8aeb190d8.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-12-28T14:51:00-05:00"
+     }
+    ],
+    "sent": "2026-12-28T18:48:00-05:00",
+    "effective": "2026-12-28T18:48:00-05:00",
+    "onset": "2026-12-28T18:48:00-05:00",
+    "expires": "2026-12-28T23:30:00-05:00",
+    "ends": "2026-12-28T23:30:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Flood Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Baltimore MD/Washington DC",
+    "headline": "Flood Warning issued December 28 at 6:48PM EST until December 28 at 11:30PM EST by NWS Baltimore MD/Washington DC",
+    "description": "* WHAT...Urban areas and small streams flooding caused by excessive\nrainfall continues.\n\n* WHERE...Prince William County in northern Virginia...\nThe Southwestern City of Manassas in northern Virginia...\n\n* WHEN...Until 1130 PM EST.\n\n* IMPACTS...Flooding of rivers, creeks, streams, and other low-lying\nand flood-prone locations is imminent or occurring. Streams\ncontinue to rise due to excess runoff from earlier rainfall.\nLow-water crossings are inundated with water and may not be\npassable.\n\n* ADDITIONAL DETAILS...\n- At 647 PM EST, Doppler radar indicated an area of very heavy\nrainfall across the warned area. Between 2 and 3 inches of rain\nhave fallen. Excess runoff from the rainfall continues to flow\ninto the larger streams. The water level along the Cedar Run at\nAden continues to increase above flood stage. Fleetwood Road is\nflooded near Cedar Run. The water level is approaching 13 feet,\nwhere water will begin to cover Aden Road near Aden. Several\nacres of agricultural land are flood near Aden, and an access\nroad near Cedar Run on Quantico Marine Base may also begin to\nflood.\n\nThe water level continues to rise along Broad Run at Nokesville\nRoad. Water from Broad Run is flowing over Piper Lane. Piper Lane\nis likely to be closed by the county at this time.\n- Additional rainfall amounts will be less than one quarter of an\ninch in the warned area.\n- Some locations that will experience flooding include...\nLake Ridge, Linton Hall, Manassas, Nokesville and Aden.\n- http://www.weather.gov/safety/flood",
+    "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nBe aware of your surroundings and do not drive on flooded roads.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "FLWLWX"
+     ],
+     "WMOidentifier": [
+      "WGUS41 KLWX 282348"
+     ],
+     "NWSheadline": [
+      "FLOOD WARNING NOW IN EFFECT UNTIL 1130 PM EST THIS EVENING"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.EXT.KLWX.FA.W.0034.000000T0000Z-261229T0430Z/"
+     ],
+     "eventEndingTime": [
+      "2026-12-28T23:30:00-05:00"
+     ],
+     "expiredReferences": [
+      "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1ef3549d0f2f5cca57add4c876f6915a70c659c7.001.1,2026-12-28T12:11:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.cdab7ebfdb327cce26e5cf58bd607f2d7e9aeae9.001.1,2026-12-28T06:15:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "FLW"
+     ],
+     "NationalWeatherService": [
+      "FAW"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.336bb0e1f084c38b4ee9ceffd361296f9800754c.001.2",
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.336bb0e1f084c38b4ee9ceffd361296f9800754c.001.2",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.336bb0e1f084c38b4ee9ceffd361296f9800754c.001.2",
+    "areaDesc": "Accomack; Northampton",
+    "geocode": {
+     "SAME": [
+      "051001",
+      "051131"
+     ],
+     "UGC": [
+      "VAZ099",
+      "VAZ100"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/VAZ099",
+     "https://api.weather.gov/zones/forecast/VAZ100"
+    ],
+    "references": [],
+    "sent": "2026-12-28T17:33:00-05:00",
+    "effective": "2026-12-28T17:33:00-05:00",
+    "onset": "2026-12-28T17:33:00-05:00",
+    "expires": "2026-12-28T22:00:00-05:00",
+    "ends": "2026-12-28T22:00:00-05:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Moderate",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Wind Advisory",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Wakefield VA",
+    "headline": "Wind Advisory issued December 28 at 5:33PM EST until December 28 at 10:00PM EST by NWS Wakefield VA",
+    "description": "* WHAT...Northwest winds 25 to 35 mph with gusts up to 50 mph,\nhighest along the immediate shore of the Chesapeake Bay.\n\n* WHERE...Northampton and Accomack Counties.\n\n* WHEN...Until 10 PM EST this evening.\n\n* IMPACTS...Gusty winds will blow around unsecured objects. Tree\nlimbs could be blown down and a few power outages may result.",
+    "instruction": "Winds this strong can make driving difficult, especially for high\nprofile vehicles. Use extra caution.",
+    "response": "Execute",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "NPWAKQ"
+     ],
+     "WMOidentifier": [
+      "WWUS71 KAKQ 282233"
+     ],
+     "NWSheadline": [
+      "HIGH WIND WARNING IS CANCELLED... ...WIND ADVISORY IN EFFECT UNTIL 10 PM EST THIS EVENING"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "VTEC": [
+      "/O.EXA.KAKQ.WI.Y.0013.000000T0000Z-261229T0300Z/"
+     ],
+     "eventEndingTime": [
+      "2026-12-28T22:00:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "WIY"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.56efa044ac960e4cfe603f748316a50838556ef7.002.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.62,
+       38.39
+      ],
+      [
+       -77.54,
+       38.36
+      ],
+      [
+       -77.45,
+       38.35
+      ],
+      [
+       -77.5,
+       38.28
+      ],
+      [
+       -77.61,
+       38.31
+      ],
+      [
+       -77.62,
+       38.33
+      ],
+      [
+       -77.62,
+       38.39
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.56efa044ac960e4cfe603f748316a50838556ef7.002.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.56efa044ac960e4cfe603f748316a50838556ef7.002.1",
+    "areaDesc": "Spotsylvania, VA; Stafford, VA; City of Fredericksburg, VA",
+    "geocode": {
+     "SAME": [
+      "051177",
+      "051179",
+      "051630"
+     ],
+     "UGC": [
+      "VAC177",
+      "VAC179",
+      "VAC630"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/VAC177",
+     "https://api.weather.gov/zones/county/VAC179",
+     "https://api.weather.gov/zones/county/VAC630"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a2a6919e3d52f29ee899241845df207cb5370141.002.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.a2a6919e3d52f29ee899241845df207cb5370141.002.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-12-28T10:07:00-05:00"
+     }
+    ],
+    "sent": "2026-12-28T19:10:00-05:00",
+    "effective": "2026-12-28T19:10:00-05:00",
+    "onset": "2026-12-28T19:10:00-05:00",
+    "expires": "2026-12-29T07:15:00-05:00",
+    "ends": "2026-12-29T07:30:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Observed",
+    "urgency": "Immediate",
+    "event": "Flood Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Baltimore MD/Washington DC",
+    "headline": "Flood Warning issued December 28 at 7:10PM EST until December 29 at 7:30AM EST by NWS Baltimore MD/Washington DC",
+    "description": "...The Flood Warning continues for the following rivers in\nVirginia...\n\nRappahannock River at Fredericksburg affecting Stafford,\nSpotsylvania and City of Fredericksburg independent cities.\n\nRappahannock River above Fredericksburg affecting Stafford,\nSpotsylvania and City of Fredericksburg independent cities.\n\nFor the Rappahannock River...including Fredericksburg,\nFredericksburg...Minor flooding is forecast.\n\n* WHAT...Minor flooding is forecast.\n\n* WHERE...Rappahannock River above Fredericksburg.\n\n* WHEN...Until Tuesday morning.\n\n* IMPACTS...At 13.0 feet, Water covers the Riverside Trail off River\nRoad upstream of Fredericksburg. Water also enters a building at a\nriverside wedding venue, and begins to cover the parking lot at the\nMotts Run boat landing.\n\n* ADDITIONAL DETAILS...\n- At 6:00 PM EST Monday the stage was 11.6 feet.\n- Bankfull stage is 10.0 feet.\n- Forecast...The river is expected to rise above flood stage just\nafter midnight tonight to a crest of 13.1 feet just after\nmidnight tonight. It will then fall below flood stage just after\nmidnight tonight.\n- Flood stage is 13.0 feet.\n- Flood History...This crest compares to a previous crest of 13.0\nfeet on 04/10/1918.\n- http://www.weather.gov/safety/flood",
+    "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nAdditional information is available at www.weather.gov/washington or\nwww.weather.gov/baltimore.\n\nThe next statement will be issued Tuesday morning at 715 AM EST.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "FLSLWX"
+     ],
+     "WMOidentifier": [
+      "WGUS81 KLWX 290010"
+     ],
+     "NWSheadline": [
+      "FLOOD WARNING NOW IN EFFECT UNTIL TUESDAY MORNING"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.EXT.KLWX.FL.W.0011.000000T0000Z-261229T1230Z/"
+     ],
+     "eventEndingTime": [
+      "2026-12-29T07:30:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "FLS"
+     ],
+     "NationalWeatherService": [
+      "FLW"
+     ]
+    }
+   }
+  }
+ ]
+}

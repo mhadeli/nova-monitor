@@ -95,12 +95,13 @@ Every tier 2 and 3 source needs the same week 1 check as tier 1 (format, update 
 
 ```mermaid
 flowchart LR
-    A[Public sources] --> B[Runner and connectors]
+    A[Public sources] --> B[Dagster and connectors]
     B --> R[(Raw files)]
     B --> C[(PostgreSQL + PostGIS)]
-    C --> G[Change detection]
+    C --> D[dbt models and tests]
+    D --> G[Change detection]
     G --> H[Daily brief]
-    C --> P[Publisher]
+    D --> P[Publisher]
     H --> P
     P --> S[Object storage + CDN]
     S --> W[Static site: map, place pages, sources]
@@ -124,31 +125,33 @@ Each source is one file with two functions:
 - `fetch()` returns the raw response
 - `parse(raw)` returns a list of records in the common format
 
-Everything else is shared and written once in the runner: schedule, retries with backoff, saving raw files, validation, upsert, logging, and marking a source stale.
+Everything else is shared and written once: Dagster handles schedules and retries, the runner handles validation, upsert and logging.
 
 `parse` is a pure function, so each connector is tested against the sample file saved in week 1.
 
 ### Source registry
 
-One `sources` table (seeded from a YAML file) holds for each source: name, URL, refresh interval, stale-after time, license, attribution text and terms link. The Sources screen and all freshness labels read from it.
+One YAML file holds for each source: name, URL, license, refresh interval, stale-after time and the fewest records a good fetch returns. The jobs, schedules and freshness labels are built from it.
 
 ### Data model
 
 | Table | Holds | Examples |
 |---|---|---|
 | `areas` | Boundaries | Counties, cities, ZIPs |
-| `sources` | The registry | One row per source |
 | `runs` | Every fetch attempt | Start, end, status, row count, error |
 | `events` | Things that happen | Alerts, delays, incidents, permits |
-| `metrics` | Numbers over time by area | Home values, crime counts |
 | `places` | Things that stay put | Stream gauges, stations, schools |
-| `briefs` | Published briefs and their facts | One row per day |
+| `readings` | Numbers over time at a place | Stream levels |
+| `metrics` (week 3) | Numbers over time by area | Home values, crime counts |
+| `briefs` (week 5) | Published briefs and their facts | One row per day |
 
-`events` fields: `id`, `source`, `source_url`, `category`, `title`, `severity`, `geometry`, `area_id`, `observed_at`, `ended_at`, `fetched_at`, `raw`
+`events` fields: `id`, `source`, `source_url`, `category`, `title`, `severity`, `geom`, `area_ids`, `observed_at`, `expires_at`, `ended_at`, `fetched_at`, `raw`
 
 `metrics` fields: `source`, `source_url`, `metric`, `area_id`, `period`, `value`, `fetched_at`
 
 - `id` is `source:native_id`, so re-running a fetch never creates duplicates
+- `area_ids` is a list, because one alert can cover several counties
+- Places up to 1 km outside the boundary are kept, because the Potomac and its gauges belong to Maryland and DC
 - `ended_at` lets expired alerts leave the map but stay in history
 - Raw responses are saved to object storage only when their content changes, so a parser bug can be fixed and replayed
 
@@ -159,18 +162,18 @@ Runs after each successful fetch and writes:
 | File | Content | Cache |
 |---|---|---|
 | `live/{layer}.geojson` | Current events for one layer | 1 min |
-| `status.json` | Freshness and last run for every source | 1 min |
 | `places/{area_id}.json` | Everything for one place page | 1 hour |
 | `brief/latest.json` | Today's brief | 1 hour |
 | `tiles/*.pmtiles` | Basemap and large static layers | Long |
 
-The site polls `live/` and `status.json` once a minute. Place pages are rebuilt nightly so they work in search results and link previews.
+Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` once a minute. Place pages are rebuilt nightly so they work in search results and link previews.
 
 ### Failure behaviour
 
 - A failed fetch is retried, then logged in `runs`; the published file is left alone
 - When a source passes its stale-after time, its label turns from "updated 3 min ago" to "stale since 2:10 pm" on every screen
-- A run that returns zero rows or far fewer than usual is treated as failed, not published
+- A run that returns fewer rows than the source's minimum is treated as failed, not published (for weather alerts zero is normal)
+- A failed dbt test stops the run before publishing
 - An external ping after each run alerts me when the runner itself stops
 
 ### "Is this unusual?"
@@ -200,13 +203,13 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 
 | Part | Choice | Why |
 |---|---|---|
-| Pipelines | Python, httpx, pydantic, APScheduler | One process, no orchestrator to run |
+| Pipelines | Python, Dagster, httpx, pydantic | Schedules, retries and lineage in one place; a portfolio choice |
 | Storage | PostgreSQL + PostGIS | Spatial joins to areas, history for baselines |
-| Transformations | SQL views | A handful of sources doesn't need a modeling tool |
+| Transformations | dbt views and data tests | A failed test blocks publishing |
 | Published data | Cloudflare R2 + CDN | No egress fees, survives traffic spikes |
 | Basemap | Protomaps (one PMTiles file) | Self-hosted, no tile server, fully styleable |
 | Map | MapLibre GL JS, TypeScript | Open, fast, works with PMTiles |
-| Site | SvelteKit, static build | Small pages; swap for Next.js if you know React better |
+| Site | SvelteKit, static build | Four static screens, small pages |
 | Charts | Observable Plot | Clean defaults, small API |
 | AI brief | Any small LLM with structured output | It only rewrites; a cheap model is enough |
 | Hosting | Cloudflare Pages (site), one small VPS with Docker Compose (database and runner) | Two moving parts |
@@ -218,12 +221,8 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 
 | Tool | Add when |
 |---|---|
-| Dagster | About 15 sources, or when backfills and dependencies between jobs start to hurt |
-| dbt | SQL views pass about 20, or a second person joins |
 | FastAPI | Something needs a query a file can't answer: address search, public API, MCP server |
 | Tailwind or a component library | Never needed for four screens; one CSS file of tokens is enough |
-
-If part of the goal is a data engineering portfolio, keep Dagster and dbt from the start. Connectors wrap as Dagster assets and nothing else in this design changes.
 
 ## Repo structure
 
@@ -231,19 +230,22 @@ If part of the goal is a data engineering portfolio, keep Dagster and dbt from t
 nova-monitor/
 ├── pipelines/
 │   ├── connectors/     # one file per source: fetch + parse
-│   ├── runner.py       # schedule, retry, validate, upsert, log
-│   ├── publisher.py    # database -> files in object storage
+│   ├── definitions.py  # Dagster jobs and schedules
+│   ├── runner.py       # validate, upsert, log
+│   ├── publisher.py    # database -> files
 │   └── sources.yaml    # the registry
-├── sql/                # schema, views, data checks
-├── brief/              # change detection, template, prompt, number check
-├── eval/               # labeled test cases for the brief
-├── web/                # SvelteKit site: today, map, place, sources
+├── sql/                # tables
+├── dbt/                # views and data tests
+├── data/               # county and city boundaries
+├── brief/              # (week 5) change detection, template, prompt, number check
+├── eval/               # (week 5) labeled test cases for the brief
+├── web/                # SvelteKit site
 │   └── src/tokens.css  # all design tokens
 ├── tests/
 │   └── fixtures/       # saved samples from each source
-├── docs/               # sources, terms, limitations
+├── docs/
+├── .github/workflows/  # CI
 ├── docker-compose.yml
-├── LICENSE
 └── README.md
 ```
 
@@ -253,15 +255,17 @@ nova-monitor/
 - [ ] Download a sample from all six version 1 sources
 - [ ] Record fields, update times and terms of use
 - [ ] Replace any source that can't be automated
-- [ ] Load area boundaries
+- [x] Load county and city boundaries
+- [ ] Load ZIP boundaries
 - [ ] Make a one-page mockup of the four screens and the token file
 
 **Done when:** six samples are saved and documented, and the mockup exists
 
 ### Week 2: One layer, end to end, in public
-- [ ] Set up Docker, PostgreSQL, the runner and the publisher
-- [ ] Add weather alerts and stream levels
-- [ ] Build the basemap and the map screen with "last updated" labels
+- [x] Set up Docker, PostgreSQL, Dagster, dbt and the publisher
+- [x] Add weather alerts and stream levels
+- [x] Set up CI
+- [x] Build the basemap and the map screen with "last updated" labels
 - [ ] Deploy to the real domain
 
 **Done when:** the public map updates without manual work
@@ -269,7 +273,7 @@ nova-monitor/
 ### Week 3: Complete the layers
 - [ ] Add Metro, housing, crime and schools
 - [ ] Add checks for missing, stale and duplicate data
-- [ ] Build the Sources screen from `status.json`
+- [ ] Build the Sources screen
 - [ ] Break one source on purpose and confirm the stale label appears
 
 **Done when:** all six layers are loaded and the live ones run for 3 days in a row

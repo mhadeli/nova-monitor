@@ -1,0 +1,42 @@
+[project]
+name = "nova-monitor"
+version = "0.1.0"
+description = "Live map and daily brief for Northern Virginia, built from public data"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dagster>=1.13.35",
+    "dagster-dbt>=0.29.35",
+    "dagster-webserver>=1.13.35",
+    "dbt-core>=1.10",
+    "dbt-postgres>=1.7.9",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.11",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+]
+
+[tool.uv]
+package = false
+
+[tool.dagster]
+module_name = "pipelines.definitions"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "DTZ"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
