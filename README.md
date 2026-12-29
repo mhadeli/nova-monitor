@@ -1,26 +1,70 @@
 # NoVA Monitor
 
-A dashboard of Northern Virginia built from public data: a map with layers you can switch on and off, and a live panel for each source. Click anything, on the map or in a panel, for details and where it came from.
+Public information about Northern Virginia on one screen: a map with layers you can switch on and off, and a panel for each source. Click anything for details and where it came from.
 
-**Status:** in development, not deployed yet. The full plan is in [docs/plan.md](docs/plan.md).
+**Live site: [mhadeli.github.io/nova-monitor](https://mhadeli.github.io/nova-monitor/)**
 
 > Not an emergency service. For official warnings see [weather.gov](https://www.weather.gov/lwx/). In an emergency call 911.
 
-## Layers
+## What it shows
 
 | Layer | Source | Updates |
 |---|---|---|
-| Local news headlines | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | Hourly |
+| Weather and flood alerts | National Weather Service | Every minute |
+| Rain radar | National Weather Service | Every 5 minutes |
+| Local news | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | Hourly |
 | Police and county news | Fairfax County Police, Loudoun County | Hourly |
-| Weather and flood alerts | National Weather Service, loaded live by the visitor's browser | 1 min |
-| Rain radar | National Weather Service, loaded live by the visitor's browser | 5 min |
 | Creek and river levels | U.S. Geological Survey | Hourly |
 | Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
 | Home values and rents | Zillow Research | Monthly, checked weekly |
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[Public sources] --> B[Fetch and check<br/>Python, Dagster]
+    B --> C[(Store<br/>PostgreSQL, PostGIS)]
+    C --> D[Shape and test<br/>dbt]
+    D --> E[Publish<br/>GeoJSON files]
+    E --> F[Show<br/>Svelte, MapLibre]
+    N[National Weather Service] -- alerts and radar, live --> F
+```
+
+1. **Fetch.** Every hour, GitHub Actions fetches the sources that are due. Each source has one connector that downloads the data and turns it into checked records.
+2. **Store.** The records go into a database that knows the shape of every county and ZIP code, so each one gets its place.
+3. **Shape and test.** dbt builds one view per layer and tests it.
+4. **Publish.** Each view becomes a small file with its source, license and update time.
+5. **Show.** The site is static. It reads those files and never talks to the database.
+
+If a step fails, nothing is published: the last good file stays up and the site shows how old it is. Alerts and radar can't wait an hour, so the visitor's browser loads them straight from the National Weather Service.
+
+## Tech stack
+
+| Part | Tools |
+|---|---|
+| Pipeline | Python 3.12, [Dagster](https://dagster.io) for jobs, retries and schedules, httpx, pydantic, pypdf |
+| Database | PostgreSQL 17 with PostGIS, in Docker |
+| Transformations and data tests | [dbt](https://www.getdbt.com) |
+| Site | [SvelteKit](https://svelte.dev) 3 (Svelte 5, static build), TypeScript, Vite |
+| Map | [MapLibre GL](https://maplibre.org), with a [Protomaps](https://protomaps.com) base map in one file |
+| Tests | pytest, Node's test runner, Playwright, ruff, svelte-check |
+| Automation and hosting | GitHub Actions and GitHub Pages: no server, no keys |
+
+## Project layout
+
+| Path | Holds |
+|---|---|
+| `pipelines/sources.yaml` | The list of sources: name, license, how often to fetch, when it counts as old |
+| `pipelines/connectors/` | One file per source |
+| `pipelines/` | Shared steps: `runner.py` stores, `publisher.py` writes the files, `definitions.py` makes the Dagster jobs, `due.py` picks what to fetch |
+| `sql/`, `dbt/` | Tables, then the views and data tests on top |
+| `web/src/lib/` | The site: `layers.ts` defines the layers, `mapStyle.ts` draws them, `describe.ts` words them |
+| `tests/`, `web/e2e/` | Pipeline tests on saved real responses, and browser tests |
+| `docs/plan.md` | The full plan and what comes next |
+
 ## Run it
 
-You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/) and Node 24 or later. No API keys.
+You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral.sh/uv/) and Node 24 or later.
 
 ```
 cp .env.example .env
@@ -30,67 +74,55 @@ make update      # fetch and publish every source once
 make web         # http://localhost:5173
 ```
 
-To keep the data updating on your machine, run `make pipeline` in a second terminal. It updates more often than the live site. Its screen is at http://localhost:3000.
-
-After you pull new code, run `make setup` again and restart `make pipeline`.
-
-`make check` runs everything CI runs.
+- `make update SOURCES="nws usgs"` fetches only some sources.
+- `make pipeline` keeps the data updating, with the Dagster screen at http://localhost:3000.
+- `make check` runs everything CI runs.
+- After you pull new code, run `make setup` again.
 
 ## Deploy
 
-Everything runs on GitHub, with no server and no keys. A job ([update.yml](.github/workflows/update.yml)) starts every hour and on each merge to `main`. It fetches the sources that are due, builds the site and puts it on GitHub Pages.
+[update.yml](.github/workflows/update.yml) runs every hour and on each merge to `main`. To turn it on in your own copy, set the source to "GitHub Actions" under Settings, Pages. Then run "Update the site" from the Actions tab.
 
-To turn it on, open Settings, then Pages, and set the source to "GitHub Actions". Then open Actions, "Update the site", "Run workflow", which fetches every source.
-
-- Between runs, the database and the published files are kept in GitHub's cache. GitHub deletes them if no run uses them for 7 days, and then the next run fetches everything again. Only the history is lost.
-- A source that fails shows up as a warning on the run, and as out of date on the site. It is tried again an hour later.
-- GitHub turns the schedule off after 60 days without activity in the repository. Turn it back on from the Actions page.
-- GitHub Pages is for non-commercial sites and has a soft limit of 100 GB of traffic a month.
-
-## How it works
-
-```mermaid
-flowchart LR
-    A[Public sources] --> B[Dagster: fetch and check]
-    B --> C[(PostgreSQL + PostGIS)]
-    C --> D[dbt: views and data tests]
-    D --> E[Publish small files]
-    E --> F[Static site and map]
-```
-
-The site only reads files and never talks to the database. Two things don't come from files: the rain radar and the weather alerts load straight from the National Weather Service, because they can't wait an hour. If a fetch or a data test fails, nothing is published, so the last good file stays up and the site shows its age.
-
-| Folder | Holds |
-|---|---|
-| `pipelines/` | Dagster jobs, one connector per source, the publisher |
-| `sql/`, `dbt/` | Tables, then the views and data tests on top |
-| `web/` | The SvelteKit site |
-| `tests/` | Pipeline tests, run on saved real responses |
+- The database is kept in GitHub's cache between runs. After 7 days without a run GitHub deletes it, and the next run fetches everything again. Only the history is lost.
+- A source that fails shows as a warning on the run and is tried again an hour later.
+- GitHub pauses the schedule after 60 days without activity in the repository. Turn it back on from the Actions tab.
+- GitHub Pages is for non-commercial sites, with a soft limit of 100 GB of traffic a month.
 
 ## Add a source
 
-1. Add `pipelines/connectors/<name>.py` with `fetch(client)` and `parse(raw)`.
-2. Add an entry to `pipelines/sources.yaml`, and its name to `SOURCES` in the `Makefile`. The job and schedule are created from the entry.
-3. Add a dbt model with tests in `dbt/models/`.
+1. Write `pipelines/connectors/<name>.py` with `fetch(client)` and `parse(raw)`.
+2. Describe it in `pipelines/sources.yaml`. Its job and schedule are made from that entry.
+3. Add it to `dbt/models/sources.yml`, and add a model with tests in `dbt/models/`.
 4. Save a small real response in `tests/fixtures/` and test `parse` on it.
-5. In `web/src/lib/`, add the layer to `layers.ts` (its panel is built from there), its colors to `Map.svelte` and its pop-up to `Details.svelte`. Its legend goes in `web/src/routes/+page.svelte`.
+5. In `web/src/lib/`, add the layer to `layers.ts`, its line to `describe.ts` and its pop-up to `Details.svelte`. If it goes on the map, draw it in `mapStyle.ts` and give it a legend in `LayerList.svelte`.
 
 ## Limits
 
-- Apart from the radar and the weather alerts, the live site updates hourly at best, and GitHub can start a run late or skip it.
-- If a visitor's browser can't reach the National Weather Service, it shows the last hourly copy of the alerts, with its age.
-- Creek trends start when the pipeline first runs and cover up to 24 hours.
-- Creek and river levels are provisional USGS data. They are feet above each gauge's own zero mark, so they can't be compared between gauges.
-- Alerts issued by county are drawn as the whole county.
-- Marine alerts for the Potomac are not included.
-- News is headlines with a link, from a fixed list of outlets in `pipelines/connectors/gdelt.py`. GDELT does not catch every story, and it often turns requests away for a while. ARLnow, FFXnow, ALXnow, Potomac Local and Loudoun Now are left out because their terms don't allow it without permission.
-- A story is placed on the map by the town or county its headline names. If it names none, the whole region is outlined, or the county for county news.
-- Crime covers Fairfax, Prince William and Loudoun counties. Arlington's open data stops in 2022, and Alexandria offers only a search form. No usable data was found for the smaller cities.
-- Cities and towns with their own police are missing from the county numbers: Fairfax City, Falls Church, Herndon, Vienna, Manassas, Manassas Park, Leesburg, Middleburg, Purcellville and others.
-- The three counties can't be compared. Fairfax and Prince William publish a row per offense (Prince William repeats many rows, and those count once). Loudoun publishes a written daily report that doesn't list everything and often names only the town, so its reports are shown by town.
-- Warrants, service calls, drunk driving, trespassing and similar minor offenses are left out for all three. Names and addresses are never stored. The dots are packed around the middle of each ZIP code or town, not where something happened.
+**Timing**
+- GitHub can start an hourly run late or skip it. Every layer shows its age.
+- If a browser can't reach the National Weather Service, it shows the last hourly copy of the alerts.
+
+**Crime**
+- It covers Fairfax, Prince William and Loudoun counties. Arlington's open data stops in 2022, Alexandria offers only a search form, and no usable data was found for the smaller cities.
+- Cities and towns with their own police are not in the county numbers, such as Fairfax City, Herndon, Vienna, Manassas and Leesburg.
+- The counties can't be compared. Fairfax and Prince William publish a row per offense. Loudoun publishes a written daily report that doesn't list everything and often names only the town.
+- Warrants, drunk driving, trespassing and similar minor offenses are left out.
+- Names and addresses are never stored. Dots are packed around the middle of a ZIP code or town, not where something happened.
+
+**News**
+- Only headlines with a link, from the outlets listed in `pipelines/connectors/gdelt.py`. GDELT misses some stories and often turns requests away for a while.
+- ARLnow, FFXnow, ALXnow, Potomac Local and Loudoun Now are left out because their terms require permission.
+- A story is placed by the town or county in its headline. If there is none, the whole region or county is outlined.
+
+**Other layers**
+- Creek levels are provisional, and are measured from each gauge's own zero mark, so gauges can't be compared.
+- Alerts issued by county are drawn as the whole county. Marine alerts for the Potomac are not included.
 - Home values and rents are Zillow's estimates.
 
-## Data
+## Data credits
 
-Weather alerts: National Weather Service. Stream levels: U.S. Geological Survey. Boundaries: U.S. Census Bureau. All public domain. Headlines: found through the [GDELT Project](https://www.gdeltproject.org/), and owned by their publishers. County news: Fairfax County Police and Loudoun County. Crime reports: Fairfax County Police, Prince William County Police and Loudoun County Sheriff's Office. Home values and rents: [Zillow Research](https://www.zillow.com/research/data/), free for public use with attribution. Background map: [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors.
+- **Public domain:** National Weather Service, U.S. Geological Survey, U.S. Census Bureau (boundaries)
+- **Crime reports and county news:** Fairfax County Police, Prince William County Police, Loudoun County Sheriff's Office, Loudoun County
+- **Headlines:** found through the [GDELT Project](https://www.gdeltproject.org/), owned by their publishers
+- **Home values and rents:** [Zillow Research](https://www.zillow.com/research/data/)
+- **Background map:** [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors
