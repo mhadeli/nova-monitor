@@ -118,7 +118,7 @@ test('every crime report is one dot in the color of its type, and no two overlap
 	}
 });
 
-test('home lines show the value or the rent, and stories link out', () => {
+test('home lines show the value or the rent, and stories name their source', () => {
 	const home = { name: '22152', home_value: 700_000, home_value_change: 1, rent: 2500, rent_change: -2 };
 	const item = { key: 'homes', properties: home } as Item;
 	assert.equal(row(item, now, 'home_value').value, '$700,000');
@@ -128,7 +128,8 @@ test('home lines show the value or the rent, and stories link out', () => {
 	);
 	const story = { title: 'Hi', outlet: 'WTOP', source_url: 'https://e.com/', observed_at: '2026-12-28T18:00:00Z' };
 	const line = row({ key: 'news', properties: story } as Item, now, 'rent');
-	assert.deepEqual([line.href, line.note], ['https://e.com/', 'WTOP · 2 hours ago']);
+	assert.deepEqual(line.source, { name: 'WTOP', url: 'https://e.com/' });
+	assert.equal(line.note, 'WTOP · 2 hours ago');
 });
 
 test('trend lines go up when values do, and stay flat when they do not', () => {

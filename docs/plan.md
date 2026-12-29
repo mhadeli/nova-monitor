@@ -66,7 +66,7 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 | Stream levels | USGS Water Data API | 15 min | Free key |
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
-| Crime | Fairfax County Police weekly data | Weekly | Confirm format |
+| Crime | Fairfax and Prince William county police, Loudoun Sheriff | Daily | Counted differently, don't compare |
 | Rain radar | National Weather Service map service | 5 min | No key, loaded by the browser |
 | Local news | GDELT, an open index of headlines | 30 min | No key, often busy |
 | Police and county news | Fairfax County Police and Loudoun County feeds | 30 min | RSS |
@@ -343,7 +343,7 @@ nova-monitor/
 - Don't compare crime across counties without explaining differences
 - Don't invent a school score or ranking; show the state's rating and the numbers behind it
 - Don't publish property owner names, even though assessments include them
-- Don't publish names or exact addresses from police data; crime dots sit in the middle of their ZIP code
+- Don't publish names or exact addresses from police data; crime dots sit in the middle of their ZIP code or town
 - Don't store addresses that visitors search for
 - Link to news stories instead of copying them
 - Point people to official alerts for emergencies
@@ -367,7 +367,7 @@ nova-monitor/
 1. Data center tracker: proposals, zoning and votes near an address
 2. School boundaries and board meeting summaries
 3. Weekly email for a chosen ZIP code
-4. Arlington and Loudoun crime data
+4. Arlington and Alexandria crime data
 5. Public API and MCP server so AI assistants can query the data, if source terms allow
 
 ## Source catalog
@@ -440,8 +440,11 @@ School ratings come from the state only. GreatSchools and Niche ratings are prop
 
 | Source | Gives | Updates | Access | Shape | Tier |
 |---|---|---|---|---|---|
-| Fairfax County Police | Weekly crime data | Weekly | Confirm format | metrics | 1 |
-| Arlington, Alexandria, Loudoun, Prince William police | Incident data | Varies | Confirm per agency | metrics | 2 |
+| Fairfax County Police | Crime reports of the last week | Daily | CSV | metrics | 1 |
+| Prince William County Police | Public crime map | Daily | ArcGIS, repeats rows | metrics | 1 |
+| Loudoun County Sheriff | Daily incident report | Weekdays | PDF, not a full list, names removed | metrics | 1 |
+| Alexandria Police | Crime search | Daily | Web form only | metrics | 2 |
+| Arlington County Police | Incident log | Stopped in June 2022 | Open API | metrics | 2 |
 | Virginia State Police, Crime in Virginia | Yearly totals by agency | Yearly | Download | metrics | 2 |
 | FBI Crime Data Explorer | Yearly totals, comparable definitions | Yearly | Free key | metrics | 2 |
 | County fire and EMS | Station locations, response data | Varies | County ArcGIS hubs | places | 3 |

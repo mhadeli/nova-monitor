@@ -1,0 +1,14 @@
+Loudoun County Sheriff's Office Eastern Loudoun Station (Sectors: 210, 220)
+12/20/2026 1:42 a.m. 100 block
+Example St., Sterling Larceny: Complainant reported that property was taken. Alex Example, 30, was
+issued a summons. SO000000001
+12/20/2026 Sterling Drunk in Public: Pat Example was arrested. SO000000002
+10/07/2026 Sterling Assault: Reported late. SO000000003
+12/20/2062 Sterling Assault: The date is mistyped. SO000000004
+12/19/2026 Leesburg Assault; Larceny: Complainant reported being pushed. SO000000005
+=====
+Eastern Loudoun Station (Sectors: 210, 220) Date / Time Location Incident
+12/18/2026 8:00 p.m. to 12/20/2026 9:00 a.m. 100 block Example St., Sterling Grand Larceny Complainant
+reported that a vehicle was entered.
+12/18/2026 100 block Example Rd., Paeonian
+Springs Destruction of Property Complainant reported a broken window.

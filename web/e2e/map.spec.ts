@@ -12,12 +12,12 @@ const square = (size: number) => [
 	]
 ];
 
-type Item = { geometry: object | null; properties: object };
+type Item = { geometry: object; properties: object };
 
 function layer(age: number, features: Item[]) {
 	return {
 		type: 'FeatureCollection',
-		source: { name: 'Test source', url: 'https://example.com/', license: 'Public domain' },
+		sources: { test: { name: 'Test source', url: 'https://example.com/', license: 'Public domain' } },
 		updated_at: minutesAgo(age),
 		stale_after_minutes: 20,
 		features: features.map((f) => ({ type: 'Feature', ...f }))
@@ -70,20 +70,22 @@ const home = {
 };
 
 const story = {
-	geometry: null,
+	geometry: { type: 'Polygon', coordinates: square(0.05) },
 	properties: {
 		id: 'gdelt:1',
 		title: 'Bridge reopens in Leesburg',
 		outlet: 'Example News',
 		source_url: 'https://example.com/story',
-		observed_at: minutesAgo(120)
+		observed_at: minutesAgo(120),
+		place: 'Leesburg'
 	}
 };
 
 const crime = {
 	geometry: { type: 'Point', coordinates: [-77.3, 38.8] },
 	properties: {
-		id: 'crime:22152',
+		id: 'crime:test:22152',
+		source: 'test',
 		name: '22152 Springfield',
 		first_day: '2026-12-21',
 		last_day: '2026-12-27',
@@ -116,7 +118,7 @@ test('every source has a panel, and choosing a line shows it on the map', async 
 		crime: layer(3, [crime])
 	});
 	await expect(page.getByText('1 in effect')).toBeVisible();
-	await expect(page.getByText('3 reports in Fairfax County, Dec 21 to Dec 27')).toBeVisible();
+	await expect(page.getByText(/^3 reports in 7 days/)).toBeVisible();
 
 	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
 	await expect(checkbox(page, 'Creek and river levels')).not.toBeChecked();
@@ -184,12 +186,23 @@ test('one source failing does not hide the other', async ({ page }) => {
 	await expect(page.getByText('1 headline from the last 7 days')).toBeVisible();
 });
 
-test('news links to the publisher, and home values switch to rents', async ({ page }) => {
-	await open(page, { news: layer(3, [story]), homes: layer(3, [home]) });
-	const link = page.getByRole('link', { name: /Bridge reopens in Leesburg/ });
+test('choosing a headline shows its place on the map, and a small link opens the source', async ({
+	page
+}) => {
+	await open(page, { news: layer(3, [story]) });
+	const link = page.getByRole('link', { name: 'Source: Example News, Bridge reopens in Leesburg' });
 	await expect(link).toHaveAttribute('href', story.properties.source_url);
-	await expect(link).toContainText('Example News · 2 hours ago');
 
+	await choose(page, /Bridge reopens in Leesburg.*Example News · 2 hours ago/);
+	await expect(popup(page)).toContainText('Outlined: Leesburg');
+	await expect(popup(page).getByRole('link', { name: 'Read it at Example News' })).toHaveAttribute(
+		'href',
+		story.properties.source_url
+	);
+});
+
+test('home values switch to rents', async ({ page }) => {
+	await open(page, { homes: layer(3, [home]) });
 	const homes = page.getByRole('region', { name: 'Home values and rents' });
 	await expect(homes).toContainText('$700,000');
 	await homes.getByRole('button', { name: 'Rents' }).click();

@@ -52,7 +52,7 @@
 			<polyline points={points(trend, 48, 20)} />
 		</svg>
 	{/if}
-	<span class="value">{value}</span>
+	{#if value}<span class="value">{value}</span>{/if}
 {/snippet}
 
 <section aria-labelledby="{key}-title">
@@ -87,19 +87,27 @@
 				{#each sorted(layer, key) as item (item.properties.id)}
 					{const content = $derived(row(item, now, measure))}
 					<li>
-						{#if content.href}
-							<a class="line" href={content.href} target="_blank" rel="noopener">
-								{@render line(content)}
-							</a>
-						{:else}
-							<button class="line" onclick={() => onchoose(item.properties.id)}>
-								{@render line(content)}
-							</button>
+						<button class="line" onclick={() => onchoose(item.properties.id)}>
+							{@render line(content)}
+						</button>
+						{#if content.source}
+							<a
+								class="open"
+								href={content.source.url}
+								target="_blank"
+								rel="noopener"
+								aria-label="Source: {content.source.name}, {content.name}">Source ↗</a
+							>
 						{/if}
 					</li>
 				{/each}
 			</ul>
-			<p class="source">Source: <a href={layer.source.url}>{layer.source.name}</a></p>
+			<p class="source">
+				Source:
+				{#each Object.values(layer.sources) as { name, url }, i (url)}
+					{i ? ' · ' : ''}<a href={url}>{name}</a>
+				{/each}
+			</p>
 		{:else if failed}
 			<p class="summary">Couldn't load this. Trying again every minute.</p>
 		{:else}
@@ -206,26 +214,43 @@
 		text-align: right;
 	}
 
+	li:has(.line) {
+		display: flex;
+		margin: 0 -12px; /* the hover color reaches the panel's edges */
+		border-top: 1px solid var(--rule);
+	}
+
+	li:has(.line):hover {
+		background: var(--accent-wash);
+	}
+
 	.line {
 		display: flex;
+		flex: 1;
 		align-items: center;
 		gap: var(--space-2);
-		width: calc(100% + 24px); /* the hover color reaches the panel's edges */
+		min-width: 0;
 		min-height: 36px;
-		margin: 0 -12px;
 		padding: 5px 12px;
 		border: 0;
-		border-top: 1px solid var(--rule);
 		background: none;
 		color: inherit;
 		line-height: 1.35;
 		text-align: left;
-		text-decoration: none;
 		cursor: pointer;
 	}
 
-	.line:hover {
-		background: var(--accent-wash);
+	.open {
+		display: flex;
+		flex: none;
+		align-items: center;
+		padding-right: 12px;
+		color: var(--ink-soft);
+		font-size: var(--text-tiny);
+	}
+
+	.open:hover {
+		color: var(--ink);
 	}
 
 	.dot {
