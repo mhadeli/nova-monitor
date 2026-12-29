@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { asset } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
 		age,
@@ -55,13 +55,13 @@
 	}
 
 	async function alerts() {
-		const [raw, counties] = await Promise.all([get(ALERTS), get(asset('data/areas.geojson'))]);
+		const [raw, counties] = await Promise.all([get(ALERTS), get(`${resolve('/')}data/areas.geojson`)]);
 		return liveAlerts(raw, counties, new Date());
 	}
 
 	async function load(key: Key) {
 		try {
-			const copy = () => get(asset(`data/live/${key}.geojson`));
+			const copy = () => get(`${resolve('/')}data/live/${key}.geojson`);
 			const layer: Layer = await (key === 'weather' ? alerts().catch(copy) : copy());
 			// the hourly copy can be older than the live alerts we already have
 			const have = loaded[key]?.updated_at ?? 0;
