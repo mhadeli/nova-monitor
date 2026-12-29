@@ -25,24 +25,6 @@ export interface Stream {
 	source_url: string;
 }
 
-export interface School {
-	id: string;
-	name: string;
-	division: string;
-	address: string;
-	grades: string;
-	students: number | null;
-	year: number | null;
-	reading: number | null;
-	reading_target: number | null;
-	math: number | null;
-	math_target: number | null;
-	absent: number | null;
-	absent_target: number | null;
-	targets_met: 0 | 1 | 2 | null;
-	source_url: string;
-}
-
 export interface Crime {
 	id: string;
 	name: string;
@@ -62,14 +44,25 @@ export interface Home {
 	trend?: number[];
 	rent: number | null;
 	rent_change: number | null;
+	rent_trend?: number[] | null;
+}
+
+/** A headline. The story itself stays on the publisher's site. */
+export interface Story {
+	id: string;
+	title: string;
+	outlet: string;
+	source_url: string;
+	observed_at: string;
 }
 
 interface Properties {
 	weather: Alert;
 	streams: Stream;
-	schools: School;
 	crime: Crime;
 	homes: Home;
+	news: Story;
+	official: Story;
 }
 
 export type Key = keyof Properties;
@@ -82,60 +75,77 @@ export interface Layer<K extends Key = Key> extends FeatureCollection<Geometry, 
 
 export type Layers = { [K in Key]?: Layer<K> };
 
-/** One thing on the map: which layer it is in, and its data. */
+/** One thing on the page: which layer it is in, and its data. */
 export type Item = { [K in Key]: { key: K; properties: Properties[K] } }[Key];
 
-/** The layer list and the panels, top to bottom. `on` layers show when the page opens. */
-export const GROUPS: { title: string; layers: { key: Key; title: string; on: boolean }[] }[] = [
-	{
-		title: 'Right now',
-		layers: [
-			{ key: 'weather', title: 'Weather and flood alerts', on: true },
-			{ key: 'streams', title: 'Creek and river levels', on: false }
-		]
-	},
-	{
-		title: 'Community',
-		layers: [
-			{ key: 'schools', title: 'School results', on: true },
-			{ key: 'crime', title: 'Crime reports', on: false },
-			{ key: 'homes', title: 'Home values and rents', on: false }
-		]
-	}
+/** The panels, in order. Those with `on` are also map layers, and `on` ones show at first. */
+export const PANELS: { key: Key; title: string; on?: boolean }[] = [
+	{ key: 'weather', title: 'Weather and floods', on: true },
+	{ key: 'news', title: 'Local news' },
+	{ key: 'official', title: 'Police and county news' },
+	{ key: 'streams', title: 'Creek and river levels', on: false },
+	{ key: 'crime', title: 'Crime reports', on: true },
+	{ key: 'homes', title: 'Home values and rents', on: true }
 ];
 
 /** Colors are names of tokens in tokens.css. The map and the legends both use these. */
 export const SEVERITY = { extreme: 'warning', severe: 'warning', moderate: 'watch' } as const;
-export const TARGETS = [
-	{ met: 2, color: 'both', label: 'Meets both' },
-	{ met: 1, color: 'one', label: 'Meets one' },
-	{ met: 0, color: 'neither', label: 'Meets neither' }
-] as const;
-export const UNKNOWN = { color: 'none', label: 'No results' } as const;
-export const HOME_STEPS = [
-	{ from: 0, color: 'home-1', label: 'Under $500k' },
-	{ from: 500_000, color: 'home-2', label: '$500–650k' },
-	{ from: 650_000, color: 'home-3', label: '$650–800k' },
-	{ from: 800_000, color: 'home-4', label: '$800k–1M' },
-	{ from: 1_000_000, color: 'home-5', label: 'Over $1M' }
-] as const;
+export const CRIMES = [
+	{ color: 'crime-1', types: ['Theft'] },
+	{ color: 'crime-2', types: ['Assault and threats'] },
+	{ color: 'crime-3', types: ['Vandalism'] },
+	{ color: 'crime-4', types: ['Drugs'] },
+	{ color: 'crime-5', types: ['Vehicle theft'] },
+	{ color: 'crime-6', types: ['Weapons'] },
+	{ color: 'crime-7', types: ['Fraud and forgery'] },
+	{ color: 'crime-8', types: ['Burglary', 'Robbery'] },
+	{ color: 'crime-other', types: ['Other'] }
+];
+export const crimeColor = (type: string) =>
+	CRIMES.find(({ types }) => types.includes(type))?.color ?? 'crime-other';
+
+/** The home layer shows one of these at a time. */
+export const MEASURES = {
+	home_value: {
+		label: 'Home values',
+		steps: [
+			{ from: 0, color: 'home-1', label: 'Under $500k' },
+			{ from: 500_000, color: 'home-2', label: '$500–650k' },
+			{ from: 650_000, color: 'home-3', label: '$650–800k' },
+			{ from: 800_000, color: 'home-4', label: '$800k–1M' },
+			{ from: 1_000_000, color: 'home-5', label: 'Over $1M' }
+		]
+	},
+	rent: {
+		label: 'Rents',
+		steps: [
+			{ from: 0, color: 'home-1', label: 'Under $2,250' },
+			{ from: 2250, color: 'home-2', label: '$2,250–2,400' },
+			{ from: 2400, color: 'home-3', label: '$2,400–2,650' },
+			{ from: 2650, color: 'home-4', label: '$2,650–2,850' },
+			{ from: 2850, color: 'home-5', label: 'Over $2,850' }
+		]
+	}
+};
+export type Measure = keyof typeof MEASURES;
 
 const MINUTE = 60_000;
 const DAY = 24 * 60;
 
 export function age(layer: Layer, now: Date): { stale: boolean; label: string } {
 	const minutes = Math.floor((now.getTime() - Date.parse(layer.updated_at)) / MINUTE);
-	if (minutes >= layer.stale_after_minutes) {
-		return { stale: true, label: `Not updated since ${clock(layer.updated_at, now)}` };
-	}
+	return minutes >= layer.stale_after_minutes
+		? { stale: true, label: `Not updated since ${clock(layer.updated_at, now)}` }
+		: { stale: false, label: ago(layer.updated_at, now) };
+}
+
+function ago(iso: string, now: Date): string {
+	const minutes = Math.floor((now.getTime() - Date.parse(iso)) / MINUTE);
 	const [count, unit] =
 		minutes < 60 ? [minutes, 'min'] : minutes < DAY ? [minutes / 60, 'hour'] : [minutes / DAY, 'day'];
 	const whole = Math.floor(count);
-	if (whole < 1) return { stale: false, label: 'Just now' };
-	return {
-		stale: false,
-		label: `${whole} ${unit}${unit !== 'min' && whole > 1 ? 's' : ''} ago`
-	};
+	if (whole < 1) return 'Just now';
+	return `${whole} ${unit}${unit !== 'min' && whole > 1 ? 's' : ''} ago`;
 }
 
 /** Alerts end on time even if the source stops updating. */
@@ -147,7 +157,7 @@ export function current(layer: Layer<'weather'>, now: Date): Layer<'weather'> {
 }
 
 /** What a layer holds, in one line. */
-export function summary(key: Key, layer: Layer, stale: boolean): string {
+export function summary(key: Key, layer: Layer, stale: boolean, measure: Measure): string {
 	const count = layer.features.length;
 	const first = layer.features[0]?.properties;
 	if (key === 'weather') {
@@ -156,36 +166,43 @@ export function summary(key: Key, layer: Layer, stale: boolean): string {
 	}
 	if (!first) return 'Nothing reported';
 	if (key === 'streams') return `${count} gauges, fastest rising first`;
-	if (key === 'schools') {
-		const year = Math.max(...(layer as Layer<'schools'>).features.map((f) => f.properties.year ?? 0));
-		return `${count} public schools, ${schoolYear(year)}`;
-	}
 	if (key === 'crime') {
 		const { first_day, last_day } = first as Crime;
-		const reports = breakdown(key, layer).reduce((sum, { count }) => sum + count, 0);
+		const reports = totals(layer as Layer<'crime'>).reduce((sum, [, count]) => sum + count, 0);
 		return `${reports} reports in Fairfax County, ${day(first_day)} to ${day(last_day)}`;
 	}
-	return month((first as Home).month);
+	if (key === 'news') return `${count} ${count === 1 ? 'headline' : 'headlines'} from the last 7 days`;
+	if (key === 'official') return `${count} announcements from the last 14 days`;
+	return `${MEASURES[measure].label}, ${month((first as Home).month)}`;
 }
 
-/** A layer's totals, for the bars at the top of its panel. */
-export function breakdown(key: Key, layer: Layer): { label: string; count: number; color: string }[] {
-	if (key === 'schools') {
-		const { features } = layer as Layer<'schools'>;
-		return [...TARGETS, { met: null, ...UNKNOWN }].map(({ met, color, label }) => ({
-			label,
-			color,
-			count: features.filter((f) => f.properties.targets_met === met).length
-		}));
+/** Crime reports by type across all ZIP codes, most first. */
+export function totals(layer: Layer<'crime'>): [type: string, count: number][] {
+	const sums = new Map<string, number>();
+	for (const { properties } of layer.features) {
+		for (const [type, count] of properties.by_type) sums.set(type, (sums.get(type) ?? 0) + count);
 	}
-	if (key !== 'crime') return [];
-	const totals = new Map<string, number>();
-	for (const { properties } of (layer as Layer<'crime'>).features) {
-		for (const [type, count] of properties.by_type) totals.set(type, (totals.get(type) ?? 0) + count);
-	}
-	return [...totals]
-		.map(([label, count]) => ({ label, count, color: 'crime' }))
-		.sort((a, b) => b.count - a.count);
+	return [...sums].sort((a, b) => b[1] - a[1]);
+}
+
+/** Pixels between the dots of one group. */
+const SPACING = 4.8;
+export const groupRadius = (reports: number) => SPACING * Math.sqrt(reports);
+
+/** One dot per report, packed in a spiral around the middle of its ZIP code, same types together.
+ * The offsets are pixels, so a dot never points at a street, however far you zoom in. */
+export function dots(layer: Layer<'crime'>): FeatureCollection {
+	const features = layer.features.flatMap(({ geometry, properties }) =>
+		properties.by_type
+			.flatMap(([type, count]) => Array<string>(count).fill(crimeColor(type)))
+			.map((color, i) => {
+				const angle = i * 2.39996; // the golden angle, which packs evenly
+				const radius = groupRadius(i);
+				const offset = [radius * Math.cos(angle), radius * Math.sin(angle)];
+				return { type: 'Feature' as const, geometry, properties: { color, offset } };
+			})
+	);
+	return { type: 'FeatureCollection', features };
 }
 
 /** One item as a line in its panel. */
@@ -194,10 +211,12 @@ export interface Row {
 	note: string;
 	value: string;
 	color?: string;
-	trend?: number[];
+	trend?: number[] | null;
+	/** a page to open, for lines that are not on the map */
+	href?: string;
 }
 
-export function row(item: Item, now: Date): Row {
+export function row(item: Item, now: Date, measure: Measure): Row {
 	switch (item.key) {
 		case 'weather': {
 			const { title, area_names, expires_at, severity } = item.properties;
@@ -213,35 +232,40 @@ export function row(item: Item, now: Date): Row {
 			const { name, value, unit, trend } = item.properties;
 			return { name, note: movement(item.properties, now), value: `${value.toFixed(2)} ${unit}`, trend };
 		}
-		case 'schools': {
-			const { name, grades, division, targets_met } = item.properties;
-			const { label, color } = TARGETS.find((t) => t.met === targets_met) ?? UNKNOWN;
-			const place = division.replace(' Public Schools', '');
-			return { name, note: `Grades ${grades} · ${place}`, value: label, color };
-		}
 		case 'crime': {
 			const { name, reports } = item.properties;
 			return { name, note: '', value: `${reports} ${reports === 1 ? 'report' : 'reports'}` };
 		}
 		case 'homes': {
-			const { name, home_value, home_value_change, trend } = item.properties;
-			return { name, note: yearly(home_value_change), value: dollars(home_value), trend };
+			const p = item.properties;
+			return measure === 'rent'
+				? { name: p.name, note: yearly(p.rent_change), value: dollars(p.rent ?? 0), trend: p.rent_trend }
+				: { name: p.name, note: yearly(p.home_value_change), value: dollars(p.home_value), trend: p.trend };
+		}
+		case 'news':
+		case 'official': {
+			const { title, outlet, source_url, observed_at } = item.properties;
+			return { name: title, note: `${outlet} · ${ago(observed_at, now)}`, value: '', href: source_url };
 		}
 	}
 }
 
-/** Most pressing alerts first, then the fastest rising creeks. Everything else is by name, so
- * no place is ranked. */
+/** The most severe alerts, the fastest rising creeks and the newest stories come first. Everything
+ * else is by name, so no place is ranked. */
 export function sorted(layer: Layer, key: Key): Item[] {
 	const urgency = ['extreme', 'severe', 'moderate', 'minor', 'unknown'];
-	const order = ({ key, properties }: Item) =>
-		key === 'weather' ? urgency.indexOf(properties.severity) : key === 'streams' ? -rise(properties) : 0;
+	const order = ({ key, properties }: Item) => {
+		if (key === 'weather') return urgency.indexOf(properties.severity);
+		if (key === 'streams') return -rise(properties);
+		if (key === 'news' || key === 'official') return -Date.parse(properties.observed_at);
+		return 0;
+	};
 	return layer.features
 		.map(({ properties }) => ({ key, properties }) as Item)
 		.sort((a, b) => order(a) - order(b) || label(a).localeCompare(label(b)));
 }
 
-const label = ({ key, properties }: Item) => (key === 'weather' ? properties.title : properties.name);
+const label = ({ properties }: Item) => ('title' in properties ? properties.title : properties.name);
 const rise = ({ value, trend }: Stream) => value - (trend?.[0] ?? value);
 
 /** "Up 0.42 ft since 5:15 PM" */
@@ -277,7 +301,6 @@ export function find(layers: Layers, key: Key, id: string): (Item & Pick<Feature
 }
 
 export const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
-export const schoolYear = (end: number) => `${end - 1}–${String(end).slice(2)} results`;
 
 // Plain dates, such as 2026-12-21, have no time zone. Read and write them both in UTC.
 const day = (date: string) =>

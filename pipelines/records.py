@@ -38,7 +38,6 @@ class Place(Record):
     name: str
     lon: FiniteFloat
     lat: FiniteFloat
-    details: dict = {}
 
 
 class Reading(Record):

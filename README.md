@@ -10,9 +10,11 @@ A dashboard of Northern Virginia built from public data: a map with layers you c
 
 | Layer | Source | Updates |
 |---|---|---|
+| Local news headlines | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | 30 min |
+| Police and county news | Fairfax County Police, Loudoun County | 30 min |
 | Weather and flood alerts | National Weather Service | 5 min |
+| Rain radar | National Weather Service, loaded live by the visitor's browser | 5 min |
 | Creek and river levels | U.S. Geological Survey | 15 min |
-| School results | Virginia School Quality Profiles, NCES | Yearly, checked monthly |
 | Crime reports | Fairfax County Police | Daily |
 | Home values and rents | Zillow Research | Monthly, checked weekly |
 
@@ -43,7 +45,7 @@ flowchart LR
     E --> F[Static site and map]
 ```
 
-The site only reads files and never talks to the database. If a fetch or a data test fails, nothing is published, so the last good file stays up and the site shows its age.
+The site only reads files and never talks to the database. The one exception to files is the rain radar, whose pictures come straight from the National Weather Service. If a fetch or a data test fails, nothing is published, so the last good file stays up and the site shows its age.
 
 | Folder | Holds |
 |---|---|
@@ -66,10 +68,10 @@ The site only reads files and never talks to the database. If a fetch or a data 
 - Creek and river levels are provisional USGS data. They are feet above each gauge's own zero mark, so they can't be compared between gauges.
 - Alerts issued by county are drawn as the whole county.
 - Marine alerts for the Potomac are not included.
-- School results compare reading and math with the state's own targets. They are not the state's overall school rating, which is published on a site that blocks automated downloads.
-- Crime covers the county police only: Fairfax City, Falls Church, Herndon and Vienna have their own. Each row of the police file counts as one report, and warrants and service calls are left out. Reports are counted by ZIP code, and addresses are never stored.
+- News is headlines with a link, from a fixed list of outlets in `pipelines/connectors/gdelt.py`. GDELT does not catch every story, and it often turns requests away for a while. ARLnow, FFXnow, ALXnow, Potomac Local and Loudoun Now are left out because their terms don't allow it without permission.
+- Crime covers the county police only: Fairfax City, Falls Church, Herndon and Vienna have their own. Each row of the police file counts as one report, and warrants and service calls are left out. Reports are counted by ZIP code, and addresses are never stored. The dots on the map are packed around the middle of each ZIP code, not where something happened.
 - Home values and rents are Zillow's estimates.
 
 ## Data
 
-Weather alerts: National Weather Service. Stream levels: U.S. Geological Survey. Boundaries: U.S. Census Bureau. School locations: NCES. All public domain. School results: Virginia Department of Education. Crime reports: Fairfax County Police. Home values and rents: [Zillow Research](https://www.zillow.com/research/data/), free for public use with attribution. Background map: [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors.
+Weather alerts: National Weather Service. Stream levels: U.S. Geological Survey. Boundaries: U.S. Census Bureau. All public domain. Headlines: found through the [GDELT Project](https://www.gdeltproject.org/), and owned by their publishers. County news: Fairfax County Police and Loudoun County. Crime reports: Fairfax County Police. Home values and rents: [Zillow Research](https://www.zillow.com/research/data/), free for public use with attribution. Background map: [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors.

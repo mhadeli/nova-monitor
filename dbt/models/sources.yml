@@ -20,10 +20,14 @@ sources:
     schema: raw
     tables:
       - name: metrics
-  - name: schools
+  - name: gdelt
     schema: raw
     tables:
-      - name: places
+      - name: events
+  - name: county_news
+    schema: raw
+    tables:
+      - name: events
   - name: zillow
     schema: raw
     tables:

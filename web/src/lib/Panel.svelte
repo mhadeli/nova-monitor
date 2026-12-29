@@ -1,5 +1,18 @@
 <script lang="ts">
-	import { age, breakdown, points, row, sorted, summary, type Key, type Layer } from './layers.ts';
+	import type { Snippet } from 'svelte';
+	import {
+		age,
+		crimeColor,
+		points,
+		row,
+		sorted,
+		summary,
+		totals,
+		type Key,
+		type Layer,
+		type Measure,
+		type Row
+	} from './layers.ts';
 
 	let {
 		key,
@@ -7,7 +20,9 @@
 		layer,
 		failed,
 		now,
-		onchoose
+		measure,
+		onchoose,
+		children
 	}: {
 		key: Key;
 		title: string;
@@ -15,15 +30,32 @@
 		/** the last download failed */
 		failed: boolean | undefined;
 		now: Date;
+		measure: Measure;
 		onchoose: (id: string) => void;
+		/** controls, above the list */
+		children?: Snippet;
 	} = $props();
 
 	const status = $derived(layer && age(layer, now));
-	const bars = $derived(layer ? breakdown(key, layer) : []);
-	const most = $derived(Math.max(1, ...bars.map(({ count }) => count)));
+	const bars = $derived(key === 'crime' && layer ? totals(layer as Layer<'crime'>) : []);
+	const most = $derived(Math.max(1, ...bars.map(([, count]) => count)));
 </script>
 
-<section class={key} aria-labelledby="{key}-title">
+{#snippet line({ name, note, value, color, trend }: Row)}
+	{#if color}<span class="dot" style:--color="var(--{color})"></span>{/if}
+	<span class="name">
+		{name}
+		{#if note}<small>{note}</small>{/if}
+	</span>
+	{#if trend && trend.length > 1}
+		<svg viewBox="-2 -3 52 26" width="52" height="26" aria-hidden="true">
+			<polyline points={points(trend, 48, 20)} />
+		</svg>
+	{/if}
+	<span class="value">{value}</span>
+{/snippet}
+
+<section aria-labelledby="{key}-title">
 	<header>
 		<h2 id="{key}-title">{title}</h2>
 		{#if layer && status}
@@ -34,13 +66,17 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class="body" tabindex="0" role="group" aria-labelledby="{key}-title">
 		{#if layer && status}
-			<p class="summary">{summary(key, layer, status.stale)}</p>
+			<p class="summary">{summary(key, layer, status.stale, measure)}</p>
+			{@render children?.()}
 			{#if bars.length}
 				<ul class="bars">
-					{#each bars as { label, count, color } (label)}
+					{#each bars as [type, count] (type)}
 						<li>
-							<span>{label}</span>
-							<span class="bar" style:width="{(count / most) * 100}%" style:--color="var(--{color})"
+							<span>{type}</span>
+							<span
+								class="bar"
+								style:width="{(count / most) * 100}%"
+								style:--color="var(--{crimeColor(type)})"
 							></span>
 							<span class="count">{count}</span>
 						</li>
@@ -49,21 +85,17 @@
 			{/if}
 			<ul>
 				{#each sorted(layer, key) as item (item.properties.id)}
-					{const { name, note, value, color, trend } = $derived(row(item, now))}
+					{const content = $derived(row(item, now, measure))}
 					<li>
-						<button onclick={() => onchoose(item.properties.id)}>
-							{#if color}<span class="dot" style:--color="var(--{color})"></span>{/if}
-							<span class="name">
-								{name}
-								{#if note}<small>{note}</small>{/if}
-							</span>
-							{#if trend && trend.length > 1}
-								<svg viewBox="-2 -3 52 26" width="52" height="26" aria-hidden="true">
-									<polyline points={points(trend, 48, 20)} />
-								</svg>
-							{/if}
-							<span class="value">{value}</span>
-						</button>
+						{#if content.href}
+							<a class="line" href={content.href} target="_blank" rel="noopener">
+								{@render line(content)}
+							</a>
+						{:else}
+							<button class="line" onclick={() => onchoose(item.properties.id)}>
+								{@render line(content)}
+							</button>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -174,7 +206,7 @@
 		text-align: right;
 	}
 
-	button {
+	.line {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -185,12 +217,14 @@
 		border: 0;
 		border-top: 1px solid var(--rule);
 		background: none;
+		color: inherit;
 		line-height: 1.35;
 		text-align: left;
+		text-decoration: none;
 		cursor: pointer;
 	}
 
-	button:hover {
+	.line:hover {
 		background: var(--accent-wash);
 	}
 

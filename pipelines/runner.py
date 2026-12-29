@@ -87,20 +87,18 @@ def store(
         # Anything too far from Northern Virginia is dropped by the join to areas.
         cur.executemany(
             """
-            insert into raw.places (id, source, source_url, kind, name, geom, area_id, details,
-                                    fetched_at)
+            insert into raw.places (id, source, source_url, kind, name, geom, area_id, fetched_at)
             select %(id)s, %(source)s, %(source_url)s, %(kind)s, %(name)s, p.geom, a.area_id,
-                   %(details)s, %(fetched_at)s
+                   %(fetched_at)s
             from (select st_setsrid(st_point(%(lon)s, %(lat)s), 4326) as geom) p
             join raw.areas a on st_dwithin(a.geom::geography, p.geom::geography, %(near)s)
             order by st_distance(a.geom::geography, p.geom::geography)
             limit 1
             on conflict (id) do update set
                 source_url = excluded.source_url, name = excluded.name, geom = excluded.geom,
-                area_id = excluded.area_id, details = excluded.details,
-                fetched_at = excluded.fetched_at
+                area_id = excluded.area_id, fetched_at = excluded.fetched_at
             """,
-            [{**row, "details": Jsonb(row["details"]), "near": NEAR_METERS} for row in rows(Place)],
+            [{**row, "near": NEAR_METERS} for row in rows(Place)],
         )
         cur.executemany(
             """

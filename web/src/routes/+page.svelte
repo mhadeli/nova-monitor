@@ -2,37 +2,41 @@
 	import { onMount } from 'svelte';
 	import {
 		age,
+		CRIMES,
 		current,
-		GROUPS,
-		HOME_STEPS,
-		TARGETS,
+		MEASURES,
+		PANELS,
 		type Key,
 		type Layer,
 		type Layers,
-		UNKNOWN
+		type Measure
 	} from '#lib/layers.ts';
 	import Panel from '#lib/Panel.svelte';
-
-	const ALL = GROUPS.flatMap((group) => group.layers);
 
 	let now = $state(new Date());
 	let time = $state(''); // empty until the page runs, because the HTML is built ahead of time
 	let listOpen = $state(false);
-	let shown = $state(Object.fromEntries(ALL.map(({ key, on }) => [key, on])) as Record<Key, boolean>);
+	let shown = $state(Object.fromEntries(PANELS.map(({ key, on }) => [key, on])));
+	let measure = $state<Measure>('home_value');
 	let loaded = $state.raw<Layers>({});
 	let failed = $state<{ [K in Key]?: boolean }>({});
 	let chosen = $state.raw<{ key: Key; id: string } | null>(null);
 
 	const layers = $derived<Layers>({
 		...loaded,
-		weather: loaded.weather && current(loaded.weather, now)
+		weather: loaded.weather && current(loaded.weather, now),
+		// not every ZIP code has a rent
+		homes: loaded.homes && {
+			...loaded.homes,
+			features: loaded.homes.features.filter(({ properties }) => properties[measure])
+		}
 	});
 	const visible = $derived<Layers>(
-		Object.fromEntries(Object.entries(layers).filter(([key]) => shown[key as Key]))
+		Object.fromEntries(Object.entries(layers).filter(([key]) => shown[key]))
 	);
-	const waiting = $derived(ALL.some(({ key }) => !layers[key] && !failed[key]));
+	const waiting = $derived(PANELS.some(({ key }) => !layers[key] && !failed[key]));
 	const behind = $derived(
-		ALL.filter(({ key }) => {
+		PANELS.filter(({ key }) => {
 			const layer = layers[key] as Layer | undefined;
 			return layer ? age(layer, now).stale : failed[key];
 		}).length
@@ -51,7 +55,7 @@
 	}
 
 	async function refresh() {
-		await Promise.all(ALL.map(({ key }) => load(key)));
+		await Promise.all(PANELS.map(({ key }) => load(key)));
 		now = new Date();
 	}
 
@@ -85,7 +89,7 @@
 	<title>NoVA Monitor: Northern Virginia on one screen</title>
 	<meta
 		name="description"
-		content="Weather and flood alerts, creek levels, school results, crime reports and home values for Northern Virginia on one screen, with a source for everything."
+		content="Local news, weather and flood alerts, live rain radar, creek levels, crime reports and home values for Northern Virginia on one screen, with a source for everything."
 	/>
 </svelte:head>
 
@@ -94,25 +98,35 @@
 {/snippet}
 
 {#snippet legend(key: Key)}
-	{#if key === 'schools'}
-		<p class="soft">State targets for reading and math</p>
-	{/if}
 	<ul class="legend">
 		{#if key === 'weather'}
 			{@render swatch('warning', 'Severe', 'area')}
 			{@render swatch('watch', 'Moderate', 'area')}
 			{@render swatch('notice', 'Minor', 'area')}
+			<li><span class="swatch rain"></span>Rain now, light to heavy</li>
 		{:else if key === 'streams'}
 			{@render swatch('stream', 'Gauge', 'ring')}
-		{:else if key === 'schools'}
-			{#each TARGETS as { color, label } (color)}{@render swatch(color, label)}{/each}
-			{@render swatch(UNKNOWN.color, UNKNOWN.label)}
 		{:else if key === 'crime'}
-			{@render swatch('crime', 'Reports in one ZIP code. A bigger circle means more.')}
+			{#each CRIMES as { color, types } (color)}{@render swatch(color, types.join(', '))}{/each}
 		{:else}
-			{#each HOME_STEPS as { color, label } (color)}{@render swatch(color, label, 'step')}{/each}
+			{#each MEASURES[measure].steps as { color, label } (color)}
+				{@render swatch(color, label, 'step')}
+			{/each}
 		{/if}
 	</ul>
+	{#if key === 'crime'}
+		<p class="soft">One dot per report, grouped by ZIP code</p>
+	{/if}
+{/snippet}
+
+{#snippet measures()}
+	<div class="measures">
+		{#each Object.entries(MEASURES) as [key, { label }] (key)}
+			<button aria-pressed={measure === key} onclick={() => (measure = key as Measure)}>
+				{label}
+			</button>
+		{/each}
+	</div>
 {/snippet}
 
 <div class="screen">
@@ -120,11 +134,11 @@
 		<h1>NoVA Monitor</h1>
 		<p class={['status', behind && 'behind']} role="status">
 			{#if behind}
-				{behind} of {ALL.length} sources out of date
+				{behind} of {PANELS.length} sources out of date
 			{:else if waiting}
 				Loading…
 			{:else}
-				All {ALL.length} sources up to date
+				All {PANELS.length} sources up to date
 			{/if}
 		</p>
 		<p class="time">{time}</p>
@@ -134,34 +148,37 @@
 		<div class="map">
 			<!-- loaded separately, so the panels never wait for the map -->
 			{#await import('#lib/Map.svelte') then { default: Map }}
-				<Map layers={visible} {now} bind:chosen />
+				<Map layers={visible} radar={!!shown.weather} {measure} {now} bind:chosen />
 			{/await}
 			<details class="layers" bind:open={listOpen}>
 				<summary>Layers</summary>
-				{#each GROUPS as group (group.title)}
-					<fieldset>
-						<legend>{group.title}</legend>
-						{#each group.layers as { key, title } (key)}
-							<label><input type="checkbox" bind:checked={shown[key]} />{title}</label>
-							{#if shown[key]}
-								<div class="key">{@render legend(key)}</div>
-							{/if}
-						{/each}
-					</fieldset>
+				{#each PANELS as { key, title, on } (key)}
+					{#if on !== undefined}
+						<label><input type="checkbox" bind:checked={shown[key]} />{title}</label>
+						{#if shown[key]}
+							<div class="key">
+								{#if key === 'homes'}{@render measures()}{/if}
+								{@render legend(key)}
+							</div>
+						{/if}
+					{/if}
 				{/each}
 			</details>
 		</div>
 
 		<div class="panels">
-			{#each ALL as { key, title } (key)}
+			{#each PANELS as { key, title } (key)}
 				<Panel
 					{key}
 					{title}
 					layer={layers[key]}
 					failed={failed[key]}
 					{now}
+					{measure}
 					onchoose={(id) => choose(key, id)}
-				/>
+				>
+					{#if key === 'homes'}{@render measures()}{/if}
+				</Panel>
 			{/each}
 		</div>
 	</main>
@@ -255,16 +272,10 @@
 	.panels {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		grid-template-rows: auto;
-		grid-auto-rows: minmax(240px, 1fr);
+		grid-auto-rows: minmax(230px, 1fr);
 		gap: var(--space-2);
 		overflow-y: auto;
 		padding: var(--space-2);
-	}
-
-	.panels > :global(.weather) {
-		grid-column: 1 / -1;
-		max-height: 240px;
 	}
 
 	.layers {
@@ -291,17 +302,29 @@
 		cursor: pointer;
 	}
 
-	fieldset {
-		margin: var(--space-2) 0 0;
-		padding: 0;
-		border: 0;
+	.soft {
+		color: var(--ink-soft);
 	}
 
-	legend,
-	.soft {
-		padding: 0;
-		color: var(--ink-soft);
+	.measures {
+		display: flex;
+		gap: var(--space-1);
+		padding: var(--space-1) 0;
+	}
+
+	.measures button {
+		padding: 2px var(--space-2);
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		background: none;
 		font-size: var(--text-tiny);
+		cursor: pointer;
+	}
+
+	.measures button[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent-wash);
+		font-weight: 600;
 	}
 
 	label {
@@ -356,14 +379,20 @@
 		background: none;
 	}
 
+	.rain {
+		width: 28px;
+		border-radius: 2px;
+		background: linear-gradient(90deg, #1fb5e8, #1fcf2e, #f3e21b, #e8321c); /* as the radar draws it */
+	}
+
 	.step {
 		width: 16px;
 		border-radius: 2px;
 	}
 
-	@media (min-width: 2800px) {
+	@media (min-width: 2200px) {
 		.panels {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 

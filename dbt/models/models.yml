@@ -61,18 +61,18 @@ models:
       - name: geom
         data_tests: [not_null]
 
-  - name: school_results
-    description: Public schools with their latest results next to the state's targets
-    columns:
+  - name: news
+    description: Local headlines from the last 7 days
+    columns: &news_columns
       - name: id
         data_tests: [unique, not_null]
-      - name: reading
-        data_tests:
-          - in_range: {arguments: {low: 0, high: 100}}
-      - name: math
-        data_tests:
-          - in_range: {arguments: {low: 0, high: 100}}
+      - name: title
+        data_tests: [not_null]
+      - name: outlet
+        data_tests: [not_null]
       - name: source_url
         data_tests: [not_null]
-      - name: geom
-        data_tests: [not_null]
+
+  - name: official_updates
+    description: Announcements by the county police and county governments in the last 14 days
+    columns: *news_columns

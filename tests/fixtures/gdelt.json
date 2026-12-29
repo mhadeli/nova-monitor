@@ -1,0 +1,39 @@
+{
+ "articles": [
+  {
+   "url": "https://www.fox5dc.com/news/driver-crashes-after-shots-fired-from-another-vehicle-northern-virginia",
+   "title": "Driver crashes after shots fired from another vehicle in Northern Virginia",
+   "seendate": "20261229T020000Z",
+   "domain": "fox5dc.com",
+   "language": "English"
+  },
+  {
+   "url": "https://www.nbcwashington.com/news/local/storm-rips-down-trees-floods-roads-and-downs-power-lines-in-dc-area/4200591/",
+   "title": "Storm rips down trees , floods roads , downs power lines in DC area – NBC4 Washington",
+   "seendate": "20261228T231500Z",
+   "domain": "nbcwashington.com",
+   "language": "English"
+  },
+  {
+   "url": "https://www.wfmd.com/2026/12/28/shots-fired-at-pickup-truck-cause-crash-in-sterling-no-injuries-reported/",
+   "title": "Shots Fired at Pickup Truck Cause Crash in Sterling , No Injuries Reported",
+   "seendate": "20261228T210000Z",
+   "domain": "wfmd.com",
+   "language": "English"
+  },
+  {
+   "url": "https://cedarnews.net/newstasks/1361607/flood-warning-issued-for-parts-of-virginia-and-west-virginia-2/",
+   "title": "Flood warning issued for parts of Virginia and West Virginia",
+   "seendate": "20261228T224500Z",
+   "domain": "cedarnews.net",
+   "language": "English"
+  },
+  {
+   "url": "https://www.tomshardware.com/tech-industry/data-centers/us-data-center-permits-jumped-83-percent-to-2-080-in-2026-tracker-says-nearly-half-were-in-virginia-where-the-busiest-county-has-paused-votes-on-new-projects",
+   "title": "US data center permits jumped 83 % to 2 , 080 in 2026 , tracker says nearly half were in Virginia , where the busiest county has paused votes on new projects",
+   "seendate": "20261228T161500Z",
+   "domain": "tomshardware.com",
+   "language": "English"
+  }
+ ]
+}
