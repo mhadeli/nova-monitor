@@ -4,7 +4,10 @@ Public information about Northern Virginia on one screen: a map with layers you 
 
 **Live site: [mhadeli.github.io/nova-monitor](https://mhadeli.github.io/nova-monitor/)**
 
-> Not an emergency service. For official warnings see [weather.gov](https://www.weather.gov/lwx/). In an emergency call 911.
+
+<img width="1843" height="1313" alt="NoVA_map" src="https://github.com/user-attachments/assets/39ea4482-65f9-4c71-8eff-955b30449456" />
+
+> Not an emergency service.
 
 ## What it shows
 
