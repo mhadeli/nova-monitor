@@ -1,39 +1,62 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { age, clock, current, unwrap, type AlertLayer, type StreamLayer } from '#lib/layers.ts';
+	import {
+		age,
+		current,
+		GROUPS,
+		HOME_STEPS,
+		row,
+		summary,
+		TARGETS,
+		type Item,
+		type Key,
+		type Layer,
+		type Layers
+	} from '#lib/layers.ts';
+
+	const ALL = GROUPS.flatMap((group) => group.layers);
 
 	let now = $state(new Date());
-	let alerts = $state.raw<AlertLayer>();
-	let streams = $state.raw<StreamLayer>();
-	let failed = $state({ weather: false, streams: false });
-	let shown = $state({ weather: true, streams: true });
-	let selected = $state<string | null>(null);
+	let shown = $state(Object.fromEntries(ALL.map(({ key, on }) => [key, on])) as Record<Key, boolean>);
+	let loaded = $state.raw<Layers>({});
+	let failed = $state<{ [K in Key]?: boolean }>({});
+	let chosen = $state.raw<{ key: Key; id: string } | null>(null);
 
-	const activeAlerts = $derived(alerts && current(alerts, now));
-	const sortedStreams = $derived(
-		streams?.features.toSorted((a, b) => a.properties.name.localeCompare(b.properties.name))
+	const layers = $derived<Layers>({
+		...loaded,
+		weather: loaded.weather && current(loaded.weather, now)
+	});
+	const visible = $derived<Layers>(
+		Object.fromEntries(Object.entries(layers).filter(([key]) => shown[key as Key]))
 	);
 
-	async function load<Layer>(name: keyof typeof failed): Promise<Layer | undefined> {
+	async function load(key: Key) {
 		try {
-			const response = await fetch(`/data/live/${name}.geojson`, { cache: 'no-cache' });
+			const response = await fetch(`/data/live/${key}.geojson`, { cache: 'no-cache' });
 			if (!response.ok) throw new Error(response.statusText);
-			failed[name] = false;
-			return await response.json();
+			const layer = await response.json();
+			loaded = { ...loaded, [key]: layer }; // after the wait: other layers load at the same time
+			failed[key] = false;
 		} catch {
-			failed[name] = true;
+			failed[key] = true; // keep what we have: its age label shows how old it is
 		}
 	}
 
+	/** Only layers that are switched on are downloaded. */
 	async function refresh() {
-		const [newAlerts, newStreams] = await Promise.all([
-			load<AlertLayer>('weather'),
-			load<StreamLayer>('streams')
-		]);
+		await Promise.all(ALL.filter(({ key }) => shown[key]).map(({ key }) => load(key)));
 		now = new Date();
-		// on failure keep what we have: its age label shows how old it is
-		alerts = newAlerts ?? alerts;
-		streams = newStreams ?? streams;
+	}
+
+	function toggle(key: Key) {
+		if (shown[key]) load(key);
+	}
+
+	function items(key: Key): Item[] {
+		const features = (layers[key]?.features ?? []) as { properties: Item['properties'] }[];
+		return features
+			.map(({ properties }) => ({ key, properties }) as Item)
+			.sort((a, b) => row(a).name.localeCompare(row(b).name));
 	}
 
 	onMount(() => {
@@ -41,130 +64,103 @@
 		const timer = setInterval(refresh, 60_000);
 		return () => clearInterval(timer);
 	});
-
-	$effect(() => {
-		if (selected) document.getElementById(selected)?.scrollIntoView({ block: 'nearest' });
-	});
 </script>
 
 <svelte:head>
-	<title>NoVA Monitor: Northern Virginia right now</title>
+	<title>NoVA Monitor: Northern Virginia on one map</title>
 	<meta
 		name="description"
-		content="Live weather alerts and stream levels for Northern Virginia, from public data, with a source for everything."
+		content="Weather and flood alerts, stream levels, school results, crime reports and home values for Northern Virginia on one map, with a source for everything."
 	/>
 </svelte:head>
 
-{#snippet heading(title: string, layer: AlertLayer | StreamLayer | undefined, key: keyof typeof shown)}
-	{const status = $derived(layer && age(layer, now))}
-	<header>
-		<h2>{title}</h2>
-		<label><input type="checkbox" bind:checked={shown[key]} /> On map</label>
-		<p class={['status', status?.stale && 'stale']}>
-			{#if status}
-				{status.label} · <a href={layer!.source.url}>{layer!.source.name}</a>
-			{:else if failed[key]}
-				Couldn't load this. Trying again every minute.
-			{:else}
-				Loading…
-			{/if}
-		</p>
-	</header>
+{#snippet swatch(color: string, label: string, shape = 'dot')}
+	<li><span class={['swatch', shape]} style:--color="var(--{color})"></span>{label}</li>
+{/snippet}
+
+{#snippet legend(key: Key)}
+	<ul class="legend">
+		{#if key === 'weather'}
+			{@render swatch('warning', 'Severe', 'area')}
+			{@render swatch('watch', 'Moderate', 'area')}
+			{@render swatch('notice', 'Minor', 'area')}
+		{:else if key === 'streams'}
+			{@render swatch('stream', 'Gauge', 'ring')}
+		{:else if key === 'schools'}
+			{#each TARGETS as { color, label } (color)}{@render swatch(color, label)}{/each}
+			{@render swatch('none', 'No results')}
+		{:else if key === 'crime'}
+			{@render swatch('crime', 'Reports in one ZIP code. A bigger circle means more.')}
+		{:else}
+			{#each HOME_STEPS as { color, label } (color)}{@render swatch(color, label, 'step')}{/each}
+		{/if}
+	</ul>
+	{#if key === 'schools'}
+		<p class="soft">State targets for reading and math</p>
+	{/if}
 {/snippet}
 
 <div class="screen">
 	<div class="map">
-		<!-- loaded separately, so the list never waits for the map -->
+		<!-- loaded separately, so the panel never waits for the map -->
 		{#await import('#lib/Map.svelte') then { default: Map }}
-			<Map
-				alerts={shown.weather ? activeAlerts : undefined}
-				streams={shown.streams ? streams : undefined}
-				bind:selected
-			/>
+			<Map layers={visible} {now} bind:chosen />
 		{/await}
 	</div>
 
 	<main>
 		<div class="masthead">
 			<h1>NoVA Monitor</h1>
-			<p>
-				Northern Virginia, {now.toLocaleDateString('en-US', {
-					weekday: 'long',
-					month: 'long',
-					day: 'numeric',
-					timeZone: 'America/New_York'
-				})}
-			</p>
+			<p class="soft">Public data for Northern Virginia. Pick layers, then click the map.</p>
 		</div>
 
-		<section>
-			{@render heading('Weather alerts', alerts, 'weather')}
-			{#if alerts && activeAlerts?.features.length === 0}
-				<p class="empty">
-					{age(alerts, now).stale
-						? 'No alerts were in effect at the last update.'
-						: 'No alerts in effect.'}
-				</p>
-			{/if}
-			<ul>
-				{#each activeAlerts?.features ?? [] as { properties: alert } (alert.id)}
-					{const open = $derived(selected === alert.id)}
-					<li id={alert.id} class={['alert', alert.severity]}>
-						<button aria-expanded={open} onclick={() => (selected = open ? null : alert.id)}>
-							<strong>{alert.title}</strong>
-							<span class="severity">{alert.severity}</span>
-							<span class="where">
-								{alert.area_names.join(', ')}
-								{#if alert.expires_at}· until {clock(alert.expires_at, now)}{/if}
-							</span>
-						</button>
-						{#if open}
-							<div class="details">
-								{#if alert.instruction}<p class="instruction">{unwrap(alert.instruction)}</p>{/if}
-								{#if alert.description}<p>{unwrap(alert.description)}</p>{/if}
-								<p>Issued {clock(alert.observed_at, now)}. <a href={alert.source_url}>Source record</a></p>
+		{#each GROUPS as group (group.title)}
+			<section>
+				<h2>{group.title}</h2>
+				{#each group.layers as { key, title } (key)}
+					{const layer = $derived(layers[key] as Layer | undefined)}
+					{const status = $derived(layer && age(layer, now))}
+					<div class="layer">
+						<label>
+							<input type="checkbox" bind:checked={shown[key]} onchange={() => toggle(key)} />
+							{title}
+						</label>
+						{#if shown[key]}
+							<div class="about">
+								{#if layer && status}
+									<p>{summary(key, layer, status.stale)}</p>
+									{@render legend(key)}
+									<p class={['soft', status.stale && 'stale']}>
+										{status.label} · <a href={layer.source.url}>{layer.source.name}</a>
+									</p>
+									{#if layer.features.length}
+										<details>
+											<summary>List</summary>
+											<ul class="list">
+												{#each items(key) as item (item.properties.id)}
+													{const { name, value } = $derived(row(item))}
+													<li>
+														<button onclick={() => (chosen = { key, id: item.properties.id })}>
+															<span>{name}</span><span class="value">{value}</span>
+														</button>
+													</li>
+												{/each}
+											</ul>
+										</details>
+									{/if}
+								{:else if failed[key]}
+									<p class="soft">Couldn't load this. Trying again every minute.</p>
+								{:else}
+									<p class="soft">Loading…</p>
+								{/if}
 							</div>
 						{/if}
-					</li>
+					</div>
 				{/each}
-			</ul>
-		</section>
+			</section>
+		{/each}
 
-		<section>
-			{@render heading('Stream levels', streams, 'streams')}
-			{#if streams}
-				<p class="empty">
-					{streams.features.length === 0
-						? 'No gauges have reported in the last day.'
-						: 'Feet above each gauge’s own zero mark. Compare a gauge with itself, not with others.'}
-				</p>
-			{/if}
-			<ul>
-				{#each sortedStreams ?? [] as { properties: stream } (stream.id)}
-					{const open = $derived(selected === stream.id)}
-					<li id={stream.id}>
-						<button
-							class="stream"
-							aria-expanded={open}
-							onclick={() => (selected = open ? null : stream.id)}
-						>
-							<span>{stream.name}</span>
-							<span class="value">{stream.value.toFixed(2)} {stream.unit}</span>
-						</button>
-						{#if open}
-							<div class="details">
-								<p>
-									Measured {clock(stream.observed_at, now)}. Nearest area: {stream.area_name}.
-									<a href={stream.source_url}>Gauge page</a>
-								</p>
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</section>
-
-		<footer>
+		<footer class="soft">
 			Not an emergency service. For official warnings see
 			<a href="https://www.weather.gov/lwx/">weather.gov</a>. In an emergency call 911.
 		</footer>
@@ -174,7 +170,7 @@
 <style>
 	.screen {
 		display: grid;
-		grid-template-columns: 400px 1fr;
+		grid-template-columns: 340px 1fr;
 		height: 100dvh;
 	}
 
@@ -186,13 +182,9 @@
 	main {
 		overflow-y: auto;
 		padding: var(--space-4);
-		border-right: 1px solid var(--rule);
 		background: var(--paper);
-	}
-
-	.masthead {
-		padding-bottom: var(--space-2);
-		border-bottom: 3px double var(--ink);
+		box-shadow: 0 0 16px rgb(0 0 0 / 0.18);
+		z-index: 1;
 	}
 
 	h1 {
@@ -202,51 +194,53 @@
 		letter-spacing: -0.03em;
 	}
 
-	.masthead p,
-	.status,
-	label,
-	.empty,
-	footer {
+	.soft {
 		font-size: var(--text-small);
 		color: var(--ink-soft);
+	}
+
+	.soft a {
+		color: inherit;
 	}
 
 	section {
 		margin-top: var(--space-4);
 	}
 
-	section header {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		align-items: baseline;
-		padding-bottom: var(--space-2);
+	h2 {
+		padding-bottom: var(--space-1);
 		border-bottom: 1px solid var(--ink);
+		font-size: var(--text-small);
+		font-weight: 600;
+		color: var(--ink-soft);
 	}
 
-	h2 {
-		font-size: var(--text-title);
-		font-weight: 680;
-		letter-spacing: -0.01em;
+	.layer {
+		padding: var(--space-2) 0;
+		border-bottom: 1px solid var(--rule);
 	}
 
 	label {
 		display: flex;
 		align-items: center;
-		gap: var(--space-1);
+		gap: var(--space-2);
+		min-height: 28px;
+		font-weight: 600;
 		cursor: pointer;
 	}
 
 	input {
+		width: 18px;
+		height: 18px;
 		margin: 0;
 		accent-color: var(--accent);
 	}
 
-	.status {
-		grid-column: 1 / -1;
-	}
-
-	.status a {
-		color: inherit;
+	.about {
+		display: grid;
+		gap: var(--space-1);
+		padding-left: 26px;
+		font-size: var(--text-small);
 	}
 
 	.stale {
@@ -254,80 +248,82 @@
 		font-weight: 600;
 	}
 
-	.empty {
-		padding-top: var(--space-2);
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
 	}
 
-	li {
-		border-bottom: 1px solid var(--rule);
-		scroll-margin: var(--space-3);
+	.legend li {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 	}
 
-	li button {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		column-gap: var(--space-3);
+	.swatch {
+		flex: none;
+		width: 11px;
+		height: 11px;
+		border-radius: 50%;
+		background: var(--color);
+	}
+
+	.area {
+		width: 16px;
+		border: 2px solid var(--color);
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--color) 25%, transparent);
+	}
+
+	.ring {
+		border: 3px solid var(--color);
+		background: none;
+	}
+
+	.step {
+		width: 16px;
+		border-radius: 2px;
+	}
+
+	summary {
+		width: fit-content;
+		color: var(--accent);
+		cursor: pointer;
+	}
+
+	.list {
+		max-height: 260px;
+		overflow-y: auto;
+	}
+
+	.list button {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-3);
 		width: 100%;
-		padding: var(--space-2) 0;
+		padding: 6px 0;
 		border: 0;
+		border-bottom: 1px solid var(--rule);
 		background: none;
 		text-align: left;
 		cursor: pointer;
 	}
 
-	li button:hover {
+	.list button:hover {
 		background: var(--accent-wash);
 	}
 
-	.alert {
-		--color: var(--notice);
-		padding-left: var(--space-3);
-		box-shadow: inset 4px 0 var(--color);
-	}
-
-	.moderate {
-		--color: var(--watch);
-	}
-
-	.severe,
-	.extreme {
-		--color: var(--warning);
-	}
-
-	.severity {
-		font-size: var(--text-small);
-		font-weight: 600;
-		text-transform: capitalize;
-	}
-
-	.where {
-		grid-column: 1 / -1;
-		font-size: var(--text-small);
+	.value {
+		flex: none;
 		color: var(--ink-soft);
 	}
 
-	.value {
-		font-weight: 600;
-		white-space: nowrap;
-	}
-
-	.details {
-		display: grid;
-		gap: var(--space-2);
-		padding-bottom: var(--space-3);
-		font-size: var(--text-small);
-	}
-
-	.details p {
-		white-space: pre-line;
-	}
-
-	.instruction {
-		font-weight: 600;
+	.value::first-letter {
+		text-transform: uppercase;
 	}
 
 	footer {
-		margin-top: var(--space-5);
+		margin-top: var(--space-4);
 	}
 
 	/* Phones: the map fills the screen and the panel slides up over it. */
@@ -344,13 +340,11 @@
 
 		main {
 			position: relative;
-			margin-top: 58dvh;
-			min-height: 42dvh;
+			margin-top: 60dvh;
+			min-height: 40dvh;
 			padding: var(--space-3);
 			overflow: visible;
-			border: 0;
 			border-radius: 16px 16px 0 0;
-			box-shadow: 0 -2px 16px rgb(0 0 0 / 0.18);
 		}
 	}
 </style>
