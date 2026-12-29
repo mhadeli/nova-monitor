@@ -12,7 +12,7 @@ A dashboard of Northern Virginia built from public data: a map with layers you c
 |---|---|---|
 | Local news headlines | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | Hourly |
 | Police and county news | Fairfax County Police, Loudoun County | Hourly |
-| Weather and flood alerts | National Weather Service | Hourly |
+| Weather and flood alerts | National Weather Service, loaded live by the visitor's browser | 1 min |
 | Rain radar | National Weather Service, loaded live by the visitor's browser | 5 min |
 | Creek and river levels | U.S. Geological Survey | Hourly |
 | Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
@@ -38,23 +38,14 @@ After you pull new code, run `make setup` again and restart `make pipeline`.
 
 ## Deploy
 
-GitHub fetches the data on a schedule ([update.yml](.github/workflows/update.yml)) and uploads it to a Cloudflare R2 bucket. Cloudflare builds the site when `main` changes, and [worker.js](web/worker.js) serves the files from the bucket. The bucket also keeps the database between runs, which is never served.
+Everything runs on GitHub, with no server and no keys. A job ([update.yml](.github/workflows/update.yml)) starts every hour and on each merge to `main`. It fetches the sources that are due, builds the site and puts it on GitHub Pages.
 
-1. **Test the sources.** In GitHub, open Actions, then "Update data", then "Run workflow". Without the settings below it only fetches and checks.
-2. **Create the bucket.** In Cloudflare R2, create a bucket named `nova-monitor`, and an API token with "Object Read & Write" for that bucket only.
-3. **Connect GitHub to it.** Under Settings, then "Secrets and variables", then Actions, add:
+To turn it on, open Settings, then Pages, and set the source to "GitHub Actions". Then open Actions, "Update the site", "Run workflow", which fetches every source.
 
-   | Kind | Name | Value |
-   |---|---|---|
-   | Secret | `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
-   | Secret | `R2_ACCESS_KEY_ID` | from the token |
-   | Secret | `R2_SECRET_ACCESS_KEY` | from the token |
-   | Variable | `R2_BUCKET` | `nova-monitor` (this also turns the schedule on) |
-
-4. **Fill it.** Run "Update data" again with "Also refresh the background map" ticked. Repeat that every few months.
-5. **Publish the site.** In Cloudflare Workers, import this repository with the name `nova-monitor`, root directory `web`, build command `npm run build` and deploy command `npx wrangler deploy`.
-
-GitHub turns the schedule off after 60 days without activity in the repository. Turn it back on from the Actions page.
+- Between runs, the database and the published files are kept in GitHub's cache. GitHub deletes them if no run uses them for 7 days, and then the next run fetches everything again. Only the history is lost.
+- A source that fails shows up as a warning on the run, and as out of date on the site. It is tried again an hour later.
+- GitHub turns the schedule off after 60 days without activity in the repository. Turn it back on from the Actions page.
+- GitHub Pages is for non-commercial sites and has a soft limit of 100 GB of traffic a month.
 
 ## How it works
 
@@ -67,7 +58,7 @@ flowchart LR
     E --> F[Static site and map]
 ```
 
-The site only reads files and never talks to the database. The one exception to files is the rain radar, whose pictures come straight from the National Weather Service. If a fetch or a data test fails, nothing is published, so the last good file stays up and the site shows its age.
+The site only reads files and never talks to the database. Two things don't come from files: the rain radar and the weather alerts load straight from the National Weather Service, because they can't wait an hour. If a fetch or a data test fails, nothing is published, so the last good file stays up and the site shows its age.
 
 | Folder | Holds |
 |---|---|
@@ -80,13 +71,14 @@ The site only reads files and never talks to the database. The one exception to 
 
 1. Add `pipelines/connectors/<name>.py` with `fetch(client)` and `parse(raw)`.
 2. Add an entry to `pipelines/sources.yaml`, and its name to `SOURCES` in the `Makefile`. The job and schedule are created from the entry.
-3. Add a dbt model with tests in `dbt/models/`. If it should update hourly or daily on the live site, add its name to `.github/workflows/update.yml`; otherwise it runs weekly.
+3. Add a dbt model with tests in `dbt/models/`.
 4. Save a small real response in `tests/fixtures/` and test `parse` on it.
 5. In `web/src/lib/`, add the layer to `layers.ts` (its panel is built from there), its colors to `Map.svelte` and its pop-up to `Details.svelte`. Its legend goes in `web/src/routes/+page.svelte`.
 
 ## Limits
 
-- The live site updates hourly at best, and GitHub can start a run late or skip it. A flood warning can be more than an hour late, so check weather.gov.
+- Apart from the radar and the weather alerts, the live site updates hourly at best, and GitHub can start a run late or skip it.
+- If a visitor's browser can't reach the National Weather Service, it shows the last hourly copy of the alerts, with its age.
 - Creek trends start when the pipeline first runs and cover up to 24 hours.
 - Creek and river levels are provisional USGS data. They are feet above each gauge's own zero mark, so they can't be compared between gauges.
 - Alerts issued by county are drawn as the whole county.

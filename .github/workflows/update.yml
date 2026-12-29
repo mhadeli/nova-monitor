@@ -1,83 +1,113 @@
-# Fetches the sources and uploads the site's data files to Cloudflare R2.
+# Fetches the sources, builds the site and puts both on GitHub Pages.
 #
-# Started by hand, it runs every source. Without the settings from the README's "Deploy" section it
-# only fetches and checks, uploads nothing, and the schedule stays off.
-name: Update data
+# Every hour it fetches the sources that are due (every_hours in pipelines/sources.yaml), so one that
+# was missed or failed gets another try an hour later. Started by hand, it fetches all of them.
+# A merge to main starts it too, to publish the new version of the site.
+name: Update the site
 
 on:
+  schedule:
+    - cron: "17 * * * *" # away from the start of the hour, when GitHub is busiest
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      basemap:
-        description: Also refresh the background map (needed the first time, then every few months)
-        type: boolean
-        default: false
-  schedule: # in UTC, and away from the start of the hour, when GitHub is busiest
-    - cron: "17 * * * *"
-    - cron: "37 16 * * *" # after Loudoun's weekday morning report
-    - cron: "47 14 * * 1"
 
 permissions:
   contents: read
 
-concurrency: # two runs at once would overwrite each other's saved database
-  group: update-data
+concurrency: # two runs at once would overwrite each other's saved data
+  group: update
 
 jobs:
-  update:
-    if: github.event_name == 'workflow_dispatch' || vars.R2_BUCKET
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      BUCKET: ${{ vars.R2_BUCKET }}
-      AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: auto
-      AWS_REQUEST_CHECKSUM_CALCULATION: when_required # R2 supports only some of the newer checksums
-      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    permissions:
+      contents: read
+      pages: read
     steps:
+      - name: Look up the site's address # fails when Pages is off in the repository's settings
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: uv sync --locked
       - name: Start the database
         run: cp .env.example .env && docker compose up -d --wait
 
-      - name: Load the saved database
-        if: vars.R2_BUCKET
-        # A missing file means this is the first run. Any other problem stops here, so that an empty
-        # database never replaces the saved one.
-        run: |
-          mkdir -p state
-          aws s3 sync "s3://$BUCKET/state" state
-          if [ -f state/raw.dump ]; then make load < state/raw.dump; fi
-
+      # The database and the published files from the last run. Without them every source is due.
+      # shortcut: GitHub deletes a cache that goes unused for 7 days, move the database to real
+      # storage when its history matters
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            database.dump
+            web/static/data/live
+          key: data-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: data-
       - name: Prepare
         run: |
+          if [ -f database.dump ]; then make load < database.dump; fi
           uv run --env-file .env python -m pipelines.runner
           uv run --env-file .env dbt parse --project-dir dbt --profiles-dir dbt
-      - name: Refresh the background map
-        if: inputs.basemap
-        run: make basemap
 
       - name: Fetch and publish
-        id: update
-        # Hourly sources get another chance soon, so only the daily and weekly runs report a failure.
-        continue-on-error: ${{ github.event.schedule == '17 * * * *' }}
         env:
-          SCHEDULE: ${{ github.event.schedule }}
+          ALL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
-          case "$SCHEDULE" in
-            "17 * * * *") make update SOURCES="nws usgs gdelt county_news" ;;
-            "37 16 * * *") make update SOURCES="fairfax_police prince_william_police loudoun_sheriff" ;;
-            *) make update ;;
-          esac
+          due=$(uv run --env-file .env python -m pipelines.due)
+          if [ "$ALL" = true ]; then
+            make update
+          else
+            make update SOURCES="$due"
+          fi || echo "::warning::Some sources failed. The last lines of this step name them. Their last good data stays up."
+          make save > database.dump
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            database.dump
+            web/static/data/live
+          key: data-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Upload
-        # also after a failed source, because the others are good
-        if: vars.R2_BUCKET && !cancelled() && contains(fromJSON('["success", "failure"]'), steps.update.outcome)
-        run: |
-          make save > state/raw.dump
-          aws s3 sync web/static/data "s3://$BUCKET/data" --no-progress
-          aws s3 cp state/raw.dump "s3://$BUCKET/state/raw.dump" --no-progress
+      - name: Name this month's background map
+        id: month
+        run: echo "name=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: basemap
+        with:
+          path: web/static/data/basemap.pmtiles
+          key: basemap-${{ steps.month.outputs.name }}
+          restore-keys: basemap-
+      - name: Download the background map, once a month
+        if: steps.basemap.outputs.cache-hit != 'true'
+        run: make basemap || test -f web/static/data/basemap.pmtiles # last month's will do
+
+      - name: Build the site
+        working-directory: web
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: npm ci && npm run build
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

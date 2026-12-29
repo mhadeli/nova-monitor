@@ -67,6 +67,7 @@ class Source(Record):
     model: str
     layer: str
     cron: str
+    every_hours: int
     stale_after_minutes: int
     min_rows: int
 

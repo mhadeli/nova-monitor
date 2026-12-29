@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
 	age,
 	clock,
 	current,
 	dots,
+	liveAlerts,
 	movement,
 	points,
 	row,
@@ -54,6 +56,28 @@ test('plain dates do not shift by a day', () => {
 
 test('expired alerts are dropped even when the file is old', () => {
 	assert.equal(current(layer, now).features.length, 2);
+});
+
+test('live alerts become the same layer as the hourly copy', () => {
+	const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+	const raw = read('../../../tests/fixtures/nws.json');
+	const counties = read('../../../data/areas.geojson');
+	const [flood, wind, elsewhere] = raw.features;
+	wind.properties.geocode.SAME = ['051013', '051001']; // Arlington, and a county outside the region
+	elsewhere.properties.messageType = 'Cancel';
+	elsewhere.properties.geocode.SAME = ['051013'];
+
+	const { features } = liveAlerts(raw, counties, now);
+	assert.deepEqual(
+		features.map(({ properties: p }) => [p.title, p.severity, p.area_names]),
+		[
+			['Flood Warning', 'severe', ['Manassas city', 'Prince William County']],
+			['Wind Advisory', 'moderate', ['Arlington County']]
+		]
+	);
+	assert.equal(features[0].properties.expires_at, flood.properties.ends);
+	assert.deepEqual(features[0].geometry, flood.geometry);
+	assert.equal(features[1].geometry.type, 'MultiPolygon', "with no shape it gets its county's");
 });
 
 test('times are in Virginia and name the day when it is not today', () => {
