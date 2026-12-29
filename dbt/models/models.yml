@@ -37,7 +37,7 @@ models:
         data_tests: [not_null]
 
   - name: crime_reports
-    description: Crime reports by ZIP code over the last 7 complete days
+    description: Crime reports by ZIP code over each department's last 7 complete days
     columns:
       - name: id
         data_tests: [unique, not_null]
@@ -71,6 +71,8 @@ models:
       - name: outlet
         data_tests: [not_null]
       - name: source_url
+        data_tests: [not_null]
+      - name: geom
         data_tests: [not_null]
 
   - name: official_updates

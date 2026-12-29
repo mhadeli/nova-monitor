@@ -1,0 +1,70 @@
+{
+ "features": [
+  {
+   "attributes": {
+    "CaseNo": "EXAMPLE1",
+    "IBRCode": "SHOPLIFTING",
+    "OccurredOn": 1798340400000
+   },
+   "geometry": {
+    "x": -77.349,
+    "y": 38.642
+   }
+  },
+  {
+   "attributes": {
+    "CaseNo": "EXAMPLE1",
+    "IBRCode": "SHOPLIFTING",
+    "OccurredOn": 1798340400000
+   },
+   "geometry": {
+    "x": -77.349,
+    "y": 38.642
+   }
+  },
+  {
+   "attributes": {
+    "CaseNo": "EXAMPLE1",
+    "IBRCode": "SIMPLE ASSAULT",
+    "OccurredOn": 1798340400000
+   },
+   "geometry": {
+    "x": -77.349,
+    "y": 38.642
+   }
+  },
+  {
+   "attributes": {
+    "CaseNo": "EXAMPLE2",
+    "IBRCode": "DRIVING UNDER THE INFLUENCE",
+    "OccurredOn": 1798315200000
+   },
+   "geometry": {
+    "x": -77.349,
+    "y": 38.642
+   }
+  },
+  {
+   "attributes": {
+    "CaseNo": "EXAMPLE3",
+    "IBRCode": "KIDNAPPING/ABDUCTION",
+    "OccurredOn": 1798394400000
+   },
+   "geometry": {
+    "x": -77.5996,
+    "y": 38.8137
+   }
+  },
+  {
+   "attributes": {
+    "CaseNo": "EXAMPLE4",
+    "IBRCode": "BURGLARY",
+    "OccurredOn": 1798394400000
+   },
+   "geometry": {
+    "x": -77.44,
+    "y": 37.54
+   }
+  }
+ ]
+}

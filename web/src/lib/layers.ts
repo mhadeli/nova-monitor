@@ -27,6 +27,8 @@ export interface Stream {
 
 export interface Crime {
 	id: string;
+	/** which of the layer's sources counted these */
+	source: string;
 	name: string;
 	first_day: string;
 	last_day: string;
@@ -54,6 +56,8 @@ export interface Story {
 	outlet: string;
 	source_url: string;
 	observed_at: string;
+	/** the area its title names, if any. The shape is this area, or everywhere the source covers. */
+	place: string | null;
 }
 
 interface Properties {
@@ -68,7 +72,7 @@ interface Properties {
 export type Key = keyof Properties;
 
 export interface Layer<K extends Key = Key> extends FeatureCollection<Geometry, Properties[K]> {
-	source: { name: string; url: string; license: string };
+	sources: Record<string, { name: string; url: string; license: string }>;
 	updated_at: string;
 	stale_after_minutes: number;
 }
@@ -103,6 +107,9 @@ export const CRIMES = [
 ];
 export const crimeColor = (type: string) =>
 	CRIMES.find(({ types }) => types.includes(type))?.color ?? 'crime-other';
+
+/** Empty places on the crime map need an explanation. */
+export const NO_CRIME_DATA = 'No data yet for Arlington, Alexandria and the smaller cities.';
 
 /** The home layer shows one of these at a time. */
 export const MEASURES = {
@@ -139,7 +146,7 @@ export function age(layer: Layer, now: Date): { stale: boolean; label: string } 
 		: { stale: false, label: ago(layer.updated_at, now) };
 }
 
-function ago(iso: string, now: Date): string {
+export function ago(iso: string, now: Date): string {
 	const minutes = Math.floor((now.getTime() - Date.parse(iso)) / MINUTE);
 	const [count, unit] =
 		minutes < 60 ? [minutes, 'min'] : minutes < DAY ? [minutes / 60, 'hour'] : [minutes / DAY, 'day'];
@@ -167,9 +174,8 @@ export function summary(key: Key, layer: Layer, stale: boolean, measure: Measure
 	if (!first) return 'Nothing reported';
 	if (key === 'streams') return `${count} gauges, fastest rising first`;
 	if (key === 'crime') {
-		const { first_day, last_day } = first as Crime;
 		const reports = totals(layer as Layer<'crime'>).reduce((sum, [, count]) => sum + count, 0);
-		return `${reports} reports in Fairfax County, ${day(first_day)} to ${day(last_day)}`;
+		return `${reports} reports in 7 days. Each county counts in its own way, so don't compare them. ${NO_CRIME_DATA}`;
 	}
 	if (key === 'news') return `${count} ${count === 1 ? 'headline' : 'headlines'} from the last 7 days`;
 	if (key === 'official') return `${count} announcements from the last 14 days`;
@@ -212,8 +218,8 @@ export interface Row {
 	value: string;
 	color?: string;
 	trend?: number[] | null;
-	/** a page to open, for lines that are not on the map */
-	href?: string;
+	/** the page this comes from, for lines that quote someone */
+	source?: { name: string; url: string };
 }
 
 export function row(item: Item, now: Date, measure: Measure): Row {
@@ -233,8 +239,9 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 			return { name, note: movement(item.properties, now), value: `${value.toFixed(2)} ${unit}`, trend };
 		}
 		case 'crime': {
-			const { name, reports } = item.properties;
-			return { name, note: '', value: `${reports} ${reports === 1 ? 'report' : 'reports'}` };
+			const { name, reports, first_day, last_day } = item.properties;
+			const note = `${day(first_day)} to ${day(last_day)}`;
+			return { name, note, value: `${reports} ${reports === 1 ? 'report' : 'reports'}` };
 		}
 		case 'homes': {
 			const p = item.properties;
@@ -245,7 +252,8 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 		case 'news':
 		case 'official': {
 			const { title, outlet, source_url, observed_at } = item.properties;
-			return { name: title, note: `${outlet} · ${ago(observed_at, now)}`, value: '', href: source_url };
+			const source = { name: outlet, url: source_url };
+			return { name: title, note: `${outlet} · ${ago(observed_at, now)}`, value: '', source };
 		}
 	}
 }
@@ -303,7 +311,7 @@ export function find(layers: Layers, key: Key, id: string): (Item & Pick<Feature
 export const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
 
 // Plain dates, such as 2026-12-21, have no time zone. Read and write them both in UTC.
-const day = (date: string) =>
+export const day = (date: string) =>
 	new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const month = (date: string) =>
 	new Date(date).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });

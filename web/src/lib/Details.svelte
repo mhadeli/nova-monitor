@@ -1,7 +1,9 @@
 <script lang="ts">
 	import {
+		ago,
 		clock,
 		crimeColor,
+		day,
 		dollars,
 		movement,
 		unwrap,
@@ -11,6 +13,20 @@
 	} from './layers.ts';
 
 	let { item, layer, now }: { item: Item; layer: Layer; now: Date } = $props();
+
+	const source = $derived(
+		item.key === 'crime' ? layer.sources[item.properties.source] : Object.values(layer.sources)[0]
+	);
+
+	/** What each department's counts leave out. */
+	const COVERAGE: Record<string, string> = {
+		fairfax_police:
+			'County police only. Fairfax City, Falls Church, Herndon and Vienna have their own.',
+		prince_william_police:
+			'County police only. Manassas, Manassas Park and some of the towns have their own.',
+		loudoun_sheriff:
+			"From the Sheriff's daily reports, which name only the town and don't list everything. Leesburg, Middleburg and Purcellville also have their own police."
+	};
 </script>
 
 {#if item.key === 'weather'}
@@ -29,7 +45,7 @@
 	{/if}
 	<p class="source">
 		Issued {clock(alert.observed_at, now)} ·
-		<a href={alert.source_url}>{layer.source.name} record</a>
+		<a href={alert.source_url}>{source.name} record</a>
 	</p>
 {:else if item.key === 'streams'}
 	{const stream = $derived(item.properties)}
@@ -41,13 +57,16 @@
 	</p>
 	<p class="source">
 		Measured {clock(stream.observed_at, now)} · near {stream.area_name} ·
-		<a href={stream.source_url}>{layer.source.name}</a>
+		<a href={stream.source_url}>{source.name}</a>
 	</p>
 {:else if item.key === 'crime'}
 	{const crime = $derived(item.properties)}
 	<h3>{crime.name}</h3>
 	<p class="figure">{crime.reports} {crime.reports === 1 ? 'report' : 'reports'}</p>
-	<p class="soft">In 7 days, for the whole ZIP code. The dots don't show where they happened.</p>
+	<p class="soft">
+		{day(crime.first_day)} to {day(crime.last_day)}, for the whole area. The dots don't show where
+		they happened.
+	</p>
 	<table>
 		<tbody>
 			{#each crime.by_type as [type, count] (type)}
@@ -59,10 +78,9 @@
 		</tbody>
 	</table>
 	<p class="soft">
-		County police only. Fairfax City, Falls Church, Herndon and Vienna have their own. Busy places
-		get more reports, so this is not a measure of safety.
+		{COVERAGE[crime.source]} Busy places get more reports, so this is not a measure of safety.
 	</p>
-	<p class="source"><a href={layer.source.url}>{layer.source.name}</a></p>
+	<p class="source"><a href={source.url}>{source.name}</a></p>
 {:else if item.key === 'homes'}
 	{const home = $derived(item.properties)}
 	<h3>{home.name}</h3>
@@ -80,7 +98,22 @@
 			{/if}
 		</tbody>
 	</table>
-	<p class="source">Estimates by <a href={layer.source.url}>{layer.source.name}</a></p>
+	<p class="source">Estimates by <a href={source.url}>{source.name}</a></p>
+{:else}
+	{const story = $derived(item.properties)}
+	<h3>{story.title}</h3>
+	<p class="soft">
+		{#if story.place}
+			Outlined: <strong>{story.place}</strong>, from the headline. The exact spot isn't known.
+		{:else}
+			We found no town or county in this headline, so the whole
+			{item.key === 'official' ? 'county' : 'region'} is outlined.
+		{/if}
+	</p>
+	<p class="source">
+		{ago(story.observed_at, now)} ·
+		<a href={story.source_url} target="_blank" rel="noopener">Read it at {story.outlet}</a>
+	</p>
 {/if}
 
 <style>

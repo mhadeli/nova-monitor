@@ -1,33 +1,78 @@
--- Crime reports by ZIP code over the last 7 complete days.
+-- Crime reports by ZIP code over each department's last 7 complete days.
 -- Published as one point per ZIP, never where something happened.
-with latest as (
-    select max(period) as today
-    from {{ source('fairfax_police', 'metrics') }}
-    where source = 'fairfax_police'
+{% set departments = {
+    'fairfax_police': '51059',
+    'loudoun_sheriff': '51107',
+    'prince_william_police': '51153',
+} %}
+
+with metrics as (
+    {% for department, county in departments.items() %}
+        select source, metric, zip, period, value, '{{ county }}' as area_id
+        from {{ source(department, 'metrics') }}
+        where source = '{{ department }}'
+        {{ 'union all' if not loop.last }}
+    {% endfor %}
+),
+
+latest as (
+    select source, max(period) as today
+    from metrics
+    group by source
 ),
 
 by_type as (
     select
+        m.source,
+        m.area_id,
         m.zip,
         m.metric,
+        l.today,
         sum(m.value)::integer as reports
-    from {{ source('fairfax_police', 'metrics') }} as m
-    cross join latest as l
-    where
-        m.source = 'fairfax_police'
-        and m.period between l.today - 7 and l.today - 1
-    group by m.zip, m.metric
+    from metrics as m
+    inner join latest as l on m.source = l.source
+    where m.period between l.today - 7 and l.today - 1
+    group by m.source, m.area_id, m.zip, m.metric, l.today
+),
+
+by_zip as (
+    select
+        source,
+        area_id,
+        zip,
+        today,
+        sum(reports)::integer as reports,
+        jsonb_agg(jsonb_build_array(metric, reports) order by reports desc, metric) as by_type
+    from by_type
+    group by source, area_id, zip, today
+),
+
+-- The Sheriff names only the town, so those reports are for all ZIP codes with that name.
+places as (
+    select
+        zip,
+        name,
+        geom,
+        substr(name, 7) as town
+    from {{ source('reference', 'zips') }}
 )
 
 select
-    'crime:' || z.zip as id,
-    z.name,
-    l.today - 7 as first_day,
-    l.today - 1 as last_day,
-    sum(b.reports)::integer as reports,
-    jsonb_agg(jsonb_build_array(b.metric, b.reports) order by b.reports desc, b.metric) as by_type,
-    st_pointonsurface(z.geom) as geom
-from by_type as b
-inner join {{ source('reference', 'zips') }} as z on b.zip = z.zip
-cross join latest as l
-group by z.zip, z.name, z.geom, l.today
+    'crime:' || b.source || ':' || b.zip as id,
+    b.source,
+    case when b.source = 'loudoun_sheriff' then z.town else z.name end as name,
+    b.today - 7 as first_day,
+    b.today - 1 as last_day,
+    b.reports,
+    b.by_type,
+    -- inside the department's own county, so two departments never share a point
+    st_pointonsurface(st_intersection(st_union(part.geom), a.geom)) as geom
+from by_zip as b
+inner join places as z on b.zip = z.zip
+inner join {{ source('reference', 'areas') }} as a on b.area_id = a.area_id
+-- a ZIP code outside the county is a typing error, so it is left out
+inner join places as part
+    on
+        (part.zip = z.zip or (b.source = 'loudoun_sheriff' and part.town = z.town))
+        and st_intersects(part.geom, a.geom)
+group by b.source, b.zip, z.town, z.name, b.today, b.reports, b.by_type, a.geom

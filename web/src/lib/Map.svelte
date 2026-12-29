@@ -61,6 +61,12 @@
 	let index = $state(0);
 	const hit = $derived(hits[index]);
 	const item = $derived(hit && find(layers, hit.key, hit.id));
+	/** News is drawn only while it is open: most stories cover a whole county or more. */
+	const story = $derived(
+		item?.key === 'news' || item?.key === 'official'
+			? { type: 'Feature' as const, geometry: item.geometry, properties: {} }
+			: EMPTY
+	);
 
 	onMount(() => {
 		maplibre.setWorkerUrl(workerUrl);
@@ -249,6 +255,7 @@
 				},
 				areas: { type: 'geojson', data: '/data/areas.geojson' },
 				dots: { type: 'geojson', data: layers.crime ? dots(layers.crime) : EMPTY },
+				story: { type: 'geojson', data: story },
 				...Object.fromEntries(
 					CLICKABLE.map((key) => [key, { type: 'geojson', data: layers[key] ?? EMPTY }])
 				)
@@ -290,6 +297,18 @@
 					type: 'line',
 					source: 'weather',
 					paint: { 'line-color': severity, 'line-width': isOpen(4, 2) }
+				},
+				{
+					id: 'story',
+					type: 'fill',
+					source: 'story',
+					paint: { 'fill-color': token('accent'), 'fill-opacity': 0.25 }
+				},
+				{
+					id: 'story-outline',
+					type: 'line',
+					source: 'story',
+					paint: { 'line-color': token('accent'), 'line-width': 4 }
 				},
 				...base.slice(labels),
 				{

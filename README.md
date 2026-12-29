@@ -15,7 +15,7 @@ A dashboard of Northern Virginia built from public data: a map with layers you c
 | Weather and flood alerts | National Weather Service | 5 min |
 | Rain radar | National Weather Service, loaded live by the visitor's browser | 5 min |
 | Creek and river levels | U.S. Geological Survey | 15 min |
-| Crime reports | Fairfax County Police | Daily |
+| Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
 | Home values and rents | Zillow Research | Monthly, checked weekly |
 
 ## Run it
@@ -31,6 +31,8 @@ make web         # http://localhost:5173
 ```
 
 To keep the data updating, run `make pipeline` in a second terminal. Its screen is at http://localhost:3000.
+
+After you pull new code, run `make setup` again and restart `make pipeline`.
 
 `make check` runs everything CI runs.
 
@@ -57,7 +59,7 @@ The site only reads files and never talks to the database. The one exception to 
 ## Add a source
 
 1. Add `pipelines/connectors/<name>.py` with `fetch(client)` and `parse(raw)`.
-2. Add an entry to `pipelines/sources.yaml`. The job and schedule are created from it.
+2. Add an entry to `pipelines/sources.yaml`, and its name to `update` in the `Makefile`. The job and schedule are created from the entry.
 3. Add a dbt model with tests in `dbt/models/`.
 4. Save a small real response in `tests/fixtures/` and test `parse` on it.
 5. In `web/src/lib/`, add the layer to `layers.ts` (its panel is built from there), its colors to `Map.svelte` and its pop-up to `Details.svelte`. Its legend goes in `web/src/routes/+page.svelte`.
@@ -69,9 +71,13 @@ The site only reads files and never talks to the database. The one exception to 
 - Alerts issued by county are drawn as the whole county.
 - Marine alerts for the Potomac are not included.
 - News is headlines with a link, from a fixed list of outlets in `pipelines/connectors/gdelt.py`. GDELT does not catch every story, and it often turns requests away for a while. ARLnow, FFXnow, ALXnow, Potomac Local and Loudoun Now are left out because their terms don't allow it without permission.
-- Crime covers the county police only: Fairfax City, Falls Church, Herndon and Vienna have their own. Each row of the police file counts as one report, and warrants and service calls are left out. Reports are counted by ZIP code, and addresses are never stored. The dots on the map are packed around the middle of each ZIP code, not where something happened.
+- A story is placed on the map by the town or county its headline names. If it names none, the whole region is outlined, or the county for county news.
+- Crime covers Fairfax, Prince William and Loudoun counties. Arlington's open data stops in 2022, and Alexandria offers only a search form. No usable data was found for the smaller cities.
+- Cities and towns with their own police are missing from the county numbers: Fairfax City, Falls Church, Herndon, Vienna, Manassas, Manassas Park, Leesburg, Middleburg, Purcellville and others.
+- The three counties can't be compared. Fairfax and Prince William publish a row per offense (Prince William repeats many rows, and those count once). Loudoun publishes a written daily report that doesn't list everything and often names only the town, so its reports are shown by town.
+- Warrants, service calls, drunk driving, trespassing and similar minor offenses are left out for all three. Names and addresses are never stored. The dots are packed around the middle of each ZIP code or town, not where something happened.
 - Home values and rents are Zillow's estimates.
 
 ## Data
 
-Weather alerts: National Weather Service. Stream levels: U.S. Geological Survey. Boundaries: U.S. Census Bureau. All public domain. Headlines: found through the [GDELT Project](https://www.gdeltproject.org/), and owned by their publishers. County news: Fairfax County Police and Loudoun County. Crime reports: Fairfax County Police. Home values and rents: [Zillow Research](https://www.zillow.com/research/data/), free for public use with attribution. Background map: [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors.
+Weather alerts: National Weather Service. Stream levels: U.S. Geological Survey. Boundaries: U.S. Census Bureau. All public domain. Headlines: found through the [GDELT Project](https://www.gdeltproject.org/), and owned by their publishers. County news: Fairfax County Police and Loudoun County. Crime reports: Fairfax County Police, Prince William County Police and Loudoun County Sheriff's Office. Home values and rents: [Zillow Research](https://www.zillow.com/research/data/), free for public use with attribution. Background map: [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors.

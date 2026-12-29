@@ -20,6 +20,14 @@ sources:
     schema: raw
     tables:
       - name: metrics
+  - name: prince_william_police
+    schema: raw
+    tables:
+      - name: metrics
+  - name: loudoun_sheriff
+    schema: raw
+    tables:
+      - name: metrics
   - name: gdelt
     schema: raw
     tables:

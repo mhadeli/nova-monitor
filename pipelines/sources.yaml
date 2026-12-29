@@ -1,7 +1,7 @@
 # The source registry. Each key matches a file in pipelines/connectors/.
 #   tables      raw tables the connector fills
 #   model       dbt model that is published
-#   layer       published file: live/<layer>.geojson
+#   layer       published file: live/<layer>.geojson (sources can share a model and its layer)
 #   min_rows    fewer records than this means the fetch failed (0 = empty is normal)
 nws:
   name: National Weather Service
@@ -35,6 +35,28 @@ fairfax_police:
   cron: "0 7 * * *"
   stale_after_minutes: 2880  # 2 days
   min_rows: 50
+
+prince_william_police:
+  name: Prince William County Police
+  url: https://www.pwcva.gov/crimemap
+  license: Prince William County public data, provided as is
+  tables: [metrics]
+  model: crime_reports
+  layer: crime
+  cron: "20 7 * * *"
+  stale_after_minutes: 2880
+  min_rows: 50
+
+loudoun_sheriff:
+  name: Loudoun County Sheriff's Office
+  url: https://www.loudoun.gov/Archive.aspx?AMID=43
+  license: Loudoun County public reports
+  tables: [metrics]
+  model: crime_reports
+  layer: crime
+  cron: "0 12 * * *"  # published on weekday mornings
+  stale_after_minutes: 2880
+  min_rows: 10
 
 gdelt:
   name: GDELT Project

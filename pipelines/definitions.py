@@ -34,7 +34,7 @@ def source_definitions(source: str) -> dg.Definitions:
         for table in config.tables:
             yield dg.MaterializeResult(asset_key=[source, table])
 
-    @dg.asset(name=config.layer, key_prefix="published", group_name=source, deps=[config.model])
+    @dg.asset(name=source, key_prefix="published", group_name=source, deps=[config.model])
     def publish() -> dg.MaterializeResult:
         return dg.MaterializeResult(metadata={"features": publisher.publish(source)})
 

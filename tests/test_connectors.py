@@ -1,7 +1,18 @@
+from itertools import pairwise
+
 import pytest
 from pydantic import ValidationError
 
-from pipelines.connectors import county_news, fairfax_police, gdelt, nws, usgs, zillow
+from pipelines.connectors import (
+    county_news,
+    fairfax_police,
+    gdelt,
+    loudoun_sheriff,
+    nws,
+    prince_william_police,
+    usgs,
+    zillow,
+)
 from pipelines.records import Place, Reading
 
 
@@ -74,6 +85,37 @@ def test_crime_reads_addresses_split_in_two(sample):
     )
     metrics = fairfax_police.parse(sample("fairfax_police") + line)
     assert any(m.zip == "22102" for m in metrics)
+
+
+def test_prince_william_counts_each_offense_in_a_case_once(sample):
+    metrics = prince_william_police.parse(sample("prince_william_police"))
+    assert sorted((str(m.period), m.zip, m.metric, m.value) for m in metrics) == [
+        ("2026-12-26", "22193", "Assault and threats", 1),
+        ("2026-12-26", "22193", "Theft", 1),
+        ("2026-12-27", "20155", "Other", 1),
+    ], "repeated rows count once, minor offenses and places outside the region not at all"
+
+
+def test_a_point_in_the_hole_of_a_zip_code_is_not_in_it():
+    square = [(0, 0), (4, 0), (4, 4), (0, 4), (0, 0)]
+    hole = [(1, 1), (3, 1), (3, 3), (1, 3), (1, 1)]
+    edges = [edge for ring in (square, hole) for edge in pairwise(ring)]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(prince_william_police, "ZIP_EDGES", {"00000": edges})
+        assert prince_william_police.zip_at(0.5, 2) == "00000"
+        assert prince_william_police.zip_at(2, 2) is None
+
+
+def test_loudoun_reads_both_layouts_and_keeps_no_names(sample):
+    raw = sample("loudoun_sheriff").split("=====")
+    metrics = loudoun_sheriff.parse(raw)
+    towns = {zip_code: town for town, zip_code in loudoun_sheriff.TOWNS.items()}
+    assert sorted((str(m.period), towns[m.zip], m.metric, m.value) for m in metrics) == [
+        ("2026-12-18", "Paeonian Springs", "Vandalism", 1),
+        ("2026-12-19", "Leesburg", "Assault and threats", 1),
+        ("2026-12-20", "Sterling", "Theft", 2),
+    ], "no drunkenness, no late report from October, and no date that hasn't come yet"
+    assert not any("Example" in m.model_dump_json() for m in metrics)
 
 
 def test_zillow_keeps_13_months_and_skips_gaps(sample):

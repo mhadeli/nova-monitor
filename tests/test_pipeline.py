@@ -8,7 +8,16 @@ from email.utils import format_datetime
 import pytest
 
 from pipelines import runner
-from pipelines.connectors import county_news, fairfax_police, gdelt, nws, usgs, zillow
+from pipelines.connectors import (
+    county_news,
+    fairfax_police,
+    gdelt,
+    loudoun_sheriff,
+    nws,
+    prince_william_police,
+    usgs,
+    zillow,
+)
 
 NOW = datetime.now(UTC)
 
@@ -144,6 +153,28 @@ def test_crime_covers_the_last_7_full_days(run_job, sample, tmp_path, db):
     assert again["reports"] == 4
 
 
+def test_crime_departments_share_one_layer(run_job, sample, tmp_path, db):
+    for connector in (fairfax_police, prince_william_police):
+        assert run_job(connector, sample(connector.__name__.split(".")[-1])).success
+    # Leesburg has two ZIP codes, and the Sheriff names only the town
+    assert run_job(loudoun_sheriff, sample("loudoun_sheriff").split("=====")).success
+    db.execute(
+        "update raw.runs set finished_at = finished_at - interval '3 days' "
+        "where source = 'fairfax_police'"
+    )
+    assert run_job(prince_william_police, sample("prince_william_police")).success
+
+    layer = published(tmp_path, "crime")
+    assert set(layer["sources"]) == {"fairfax_police", "prince_william_police", "loudoun_sheriff"}
+    assert datetime.fromisoformat(layer["updated_at"]) < NOW - timedelta(days=2), (
+        "one department falling behind makes the layer old"
+    )
+    names = {(f["properties"]["source"], f["properties"]["name"]) for f in layer["features"]}
+    assert ("loudoun_sheriff", "Leesburg") in names
+    assert ("prince_william_police", "22193 Woodbridge") in names
+    assert ("fairfax_police", "22152 Springfield") in names
+
+
 def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):
     raw = sample("zillow")
     assert run_job(zillow, raw).success
@@ -174,8 +205,28 @@ def test_news_is_recent_and_shown_once(run_job, sample, tmp_path):
     }
     assert run_job(gdelt, {"articles": [story, copy, old]}).success
     [feature] = published(tmp_path, "news")["features"]
-    assert feature["geometry"] is None
     assert feature["properties"]["title"] == gdelt.tidy_title(story["title"])
+
+
+@pytest.mark.parametrize(
+    ("title", "place"),
+    [
+        ("Crash in Sterling, Loudoun County says", "Loudoun County"),  # the longest name wins
+        ("New trail opens in reston", "Reston"),
+        ("Fairfax police seek witnesses", "Fairfax County"),
+        ("Fairfax City picks a new mayor", "Fairfax City"),
+        ("Alexandria ferry returns", "Alexandria City"),
+        ("Storm hits the region", None),
+        ("Sterlings win again", None),  # not part of a longer word
+    ],
+)
+def test_a_story_is_placed_by_its_title(run_job, sample, tmp_path, title, place):
+    story = next(a for a in sample("gdelt")["articles"] if a["domain"] in gdelt.OUTLETS)
+    story |= {"title": title, "seendate": NOW.strftime("%Y%m%dT%H%M%SZ")}
+    assert run_job(gdelt, {"articles": [story]}).success
+    [feature] = published(tmp_path, "news")["features"]
+    assert feature["properties"]["place"] == place
+    assert "Polygon" in feature["geometry"]["type"], "with no place, the whole region"
 
 
 def test_county_news_is_published_with_its_link(run_job, sample, tmp_path):

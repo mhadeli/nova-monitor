@@ -5,6 +5,7 @@
 		CRIMES,
 		current,
 		MEASURES,
+		NO_CRIME_DATA,
 		PANELS,
 		type Key,
 		type Layer,
@@ -115,7 +116,7 @@
 		{/if}
 	</ul>
 	{#if key === 'crime'}
-		<p class="soft">One dot per report, grouped by ZIP code</p>
+		<p class="soft">One dot per report, grouped by ZIP code or town. {NO_CRIME_DATA}</p>
 	{/if}
 {/snippet}
 

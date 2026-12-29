@@ -11,8 +11,11 @@ from pipelines.runner import AREAS_FILE, connect
 
 
 def publish(source: str) -> int:
-    """Publish one source's layer. Each file carries its own age, so the site can call it stale."""
+    """Publish one source's layer. Each file carries its own age, so the site can call it stale.
+
+    When sources share a layer, its age is that of the source that has waited longest."""
     config = SOURCES[source]
+    sharing = {key: other for key, other in SOURCES.items() if other.layer == config.layer}
     with connect() as conn:
         features = conn.execute(
             sql.SQL(
@@ -26,15 +29,23 @@ def publish(source: str) -> int:
                 """
             ).format(sql.Identifier(config.model))
         ).fetchone()[0]
-        updated_at = conn.execute(
-            "select max(finished_at) from raw.runs where source = %s and ok", [source]
-        ).fetchone()[0]
+        updated = dict(
+            conn.execute(
+                "select source, max(finished_at) from raw.runs "
+                "where source = any(%s) and ok group by source",
+                [list(sharing)],
+            ).fetchall()
+        )
     write(
         f"live/{config.layer}.geojson",
         {
             "type": "FeatureCollection",
-            "source": {"name": config.name, "url": config.url, "license": config.license},
-            "updated_at": updated_at.isoformat(),
+            "sources": {
+                key: other.model_dump(include={"name", "url", "license"})
+                for key, other in sharing.items()
+                if key in updated
+            },
+            "updated_at": min(updated.values()).isoformat(),
             "stale_after_minutes": config.stale_after_minutes,
             "features": features,
         },
