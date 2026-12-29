@@ -35,3 +35,44 @@ models:
         data_tests: [not_null]
       - name: geom
         data_tests: [not_null]
+
+  - name: crime_reports
+    description: Crime reports by ZIP code over the last 7 complete days
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: reports
+        data_tests: [not_null]
+      - name: geom
+        data_tests: [not_null]
+
+  - name: home_values
+    description: Typical home value and rent by ZIP code
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: home_value
+        data_tests:
+          - not_null
+          - in_range: {arguments: {low: 100000, high: 5000000}}
+      - name: rent
+        data_tests:
+          - in_range: {arguments: {low: 500, high: 15000}}
+      - name: geom
+        data_tests: [not_null]
+
+  - name: school_results
+    description: Public schools with their latest results next to the state's targets
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: reading
+        data_tests:
+          - in_range: {arguments: {low: 0, high: 100}}
+      - name: math
+        data_tests:
+          - in_range: {arguments: {low: 0, high: 100}}
+      - name: source_url
+        data_tests: [not_null]
+      - name: geom
+        data_tests: [not_null]

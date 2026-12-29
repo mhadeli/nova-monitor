@@ -9,11 +9,27 @@
 	--accent: light-dark(#1d5673, #7dbbda);
 	--accent-wash: light-dark(#e9f0f3, #1f2c33);
 
-	/* Severity is the only other use of color. The three differ in lightness as well as hue,
-	   and a word always sits beside them. */
+	/* Weather alerts. The three differ in lightness as well as hue, and a word always
+	   sits beside them. */
 	--notice: light-dark(#6f7a80, #8b979d);
 	--watch: light-dark(#c07a00, #e9a93a);
-	--warning: light-dark(#a82a0c, #ff7d57);
+	--warning: light-dark(#c22a1a, #ff7d57);
+
+	/* Schools: three colors that stay apart for color-blind readers. None means good or bad. */
+	--both: light-dark(#257de0, #338ced);
+	--one: light-dark(#00b894, #00a888);
+	--neither: light-dark(#f47230, #e76624);
+	--none: light-dark(#8a9296, #7d868a);
+
+	--crime: light-dark(#d6458a, #e24d8b);
+	--stream: light-dark(#0b6e8f, #63c3e3);
+
+	/* Home values: one hue, from low to high */
+	--home-1: light-dark(#b3a3f0, #5643a0);
+	--home-2: light-dark(#947fe8, #6f5ac4);
+	--home-3: light-dark(#765cdc, #8b78e0);
+	--home-4: light-dark(#5a3fc0, #a898ef);
+	--home-5: light-dark(#3f2a94, #cabff8);
 
 	--font: 'Inter Variable', system-ui, sans-serif;
 	--text-small: 0.8125rem;

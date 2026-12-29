@@ -6,6 +6,7 @@ sources:
     schema: raw
     tables:
       - name: areas
+      - name: zips
   - name: nws
     schema: raw
     tables:
@@ -15,3 +16,15 @@ sources:
     tables:
       - name: places
       - name: readings
+  - name: fairfax_police
+    schema: raw
+    tables:
+      - name: metrics
+  - name: schools
+    schema: raw
+    tables:
+      - name: places
+  - name: zillow
+    schema: raw
+    tables:
+      - name: metrics

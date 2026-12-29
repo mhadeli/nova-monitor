@@ -7,13 +7,15 @@ from importlib import import_module
 
 import httpx
 import psycopg
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from pipelines.records import ROOT, SOURCES, Event, Place, Reading, Record
+from pipelines.records import ROOT, SOURCES, Event, Metric, Place, Reading, Record
 
 # Maryland and DC own the Potomac, so its gauges sit just outside Virginia's boundary.
 NEAR_METERS = 1000
 AREAS_FILE = ROOT / "data/areas.geojson"
+ZIPS_FILE = ROOT / "data/zips.geojson"
 
 
 def connect() -> psycopg.Connection:
@@ -21,19 +23,22 @@ def connect() -> psycopg.Connection:
 
 
 def setup() -> None:
-    """Create the tables and load the county and city boundaries. Safe to run again."""
+    """Create the tables and load the boundaries. Safe to run again."""
     with connect() as conn:
         conn.execute((ROOT / "sql/schema.sql").read_text())
-        conn.execute(
-            """
-            insert into raw.areas (area_id, name, geom)
-            select f->'properties'->>'GEOID', f->'properties'->>'NAME',
-                   st_multi(st_makevalid(st_geomfromgeojson(f->'geometry')))
-            from jsonb_array_elements(%s->'features') f
-            on conflict (area_id) do update set name = excluded.name, geom = excluded.geom
-            """,
-            [Jsonb(json.loads(AREAS_FILE.read_text()))],
-        )
+        for table, key, file in (("areas", "area_id", AREAS_FILE), ("zips", "zip", ZIPS_FILE)):
+            conn.execute(
+                sql.SQL(
+                    """
+                    insert into raw.{table} ({key}, name, geom)
+                    select f->'properties'->>'GEOID', f->'properties'->>'NAME',
+                           st_multi(st_makevalid(st_geomfromgeojson(f->'geometry')))
+                    from jsonb_array_elements(%s->'features') f
+                    on conflict ({key}) do update set name = excluded.name, geom = excluded.geom
+                    """
+                ).format(table=sql.Identifier(table), key=sql.Identifier(key)),
+                [Jsonb(json.loads(file.read_text()))],
+            )
 
 
 def run(source: str) -> int:
@@ -82,18 +87,20 @@ def store(
         # Anything too far from Northern Virginia is dropped by the join to areas.
         cur.executemany(
             """
-            insert into raw.places (id, source, source_url, kind, name, geom, area_id, fetched_at)
+            insert into raw.places (id, source, source_url, kind, name, geom, area_id, details,
+                                    fetched_at)
             select %(id)s, %(source)s, %(source_url)s, %(kind)s, %(name)s, p.geom, a.area_id,
-                   %(fetched_at)s
+                   %(details)s, %(fetched_at)s
             from (select st_setsrid(st_point(%(lon)s, %(lat)s), 4326) as geom) p
             join raw.areas a on st_dwithin(a.geom::geography, p.geom::geography, %(near)s)
             order by st_distance(a.geom::geography, p.geom::geography)
             limit 1
             on conflict (id) do update set
                 source_url = excluded.source_url, name = excluded.name, geom = excluded.geom,
-                area_id = excluded.area_id, fetched_at = excluded.fetched_at
+                area_id = excluded.area_id, details = excluded.details,
+                fetched_at = excluded.fetched_at
             """,
-            [{**row, "near": NEAR_METERS} for row in rows(Place)],
+            [{**row, "details": Jsonb(row["details"]), "near": NEAR_METERS} for row in rows(Place)],
         )
         cur.executemany(
             """
@@ -104,6 +111,21 @@ def store(
                 value = excluded.value, unit = excluded.unit, fetched_at = excluded.fetched_at
             """,
             rows(Reading),
+        )
+        metrics = rows(Metric)
+        # Replace everything the fetch covers, so a report the source has withdrawn goes away.
+        if periods := [row["period"] for row in metrics]:
+            cur.execute(
+                "delete from raw.metrics where source = %s and period between %s and %s",
+                [source, min(periods), max(periods)],
+            )
+        cur.executemany(
+            """
+            insert into raw.metrics (source, metric, zip, period, value, fetched_at)
+            select %(source)s, %(metric)s, zip, %(period)s, %(value)s, %(fetched_at)s
+            from raw.zips where zip = %(zip)s
+            """,
+            metrics,
         )
 
 
