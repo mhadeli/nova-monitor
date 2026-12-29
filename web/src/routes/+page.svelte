@@ -5,18 +5,19 @@
 		current,
 		GROUPS,
 		HOME_STEPS,
-		row,
-		summary,
 		TARGETS,
-		type Item,
 		type Key,
 		type Layer,
-		type Layers
+		type Layers,
+		UNKNOWN
 	} from '#lib/layers.ts';
+	import Panel from '#lib/Panel.svelte';
 
 	const ALL = GROUPS.flatMap((group) => group.layers);
 
 	let now = $state(new Date());
+	let time = $state(''); // empty until the page runs, because the HTML is built ahead of time
+	let listOpen = $state(false);
 	let shown = $state(Object.fromEntries(ALL.map(({ key, on }) => [key, on])) as Record<Key, boolean>);
 	let loaded = $state.raw<Layers>({});
 	let failed = $state<{ [K in Key]?: boolean }>({});
@@ -28,6 +29,13 @@
 	});
 	const visible = $derived<Layers>(
 		Object.fromEntries(Object.entries(layers).filter(([key]) => shown[key as Key]))
+	);
+	const waiting = $derived(ALL.some(({ key }) => !layers[key] && !failed[key]));
+	const behind = $derived(
+		ALL.filter(({ key }) => {
+			const layer = layers[key] as Layer | undefined;
+			return layer ? age(layer, now).stale : failed[key];
+		}).length
 	);
 
 	async function load(key: Key) {
@@ -42,35 +50,42 @@
 		}
 	}
 
-	/** Only layers that are switched on are downloaded. */
 	async function refresh() {
-		await Promise.all(ALL.filter(({ key }) => shown[key]).map(({ key }) => load(key)));
+		await Promise.all(ALL.map(({ key }) => load(key)));
 		now = new Date();
 	}
 
-	function toggle(key: Key) {
-		if (shown[key]) load(key);
+	function tick() {
+		time = new Date().toLocaleString('en-US', {
+			timeZone: 'America/New_York',
+			weekday: 'short',
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit',
+			second: '2-digit'
+		});
 	}
 
-	function items(key: Key): Item[] {
-		const features = (layers[key]?.features ?? []) as { properties: Item['properties'] }[];
-		return features
-			.map(({ properties }) => ({ key, properties }) as Item)
-			.sort((a, b) => row(a).name.localeCompare(row(b).name));
+	function choose(key: Key, id: string) {
+		shown[key] = true;
+		chosen = { key, id };
 	}
 
 	onMount(() => {
+		listOpen = matchMedia('(min-width: 901px)').matches;
 		refresh();
-		const timer = setInterval(refresh, 60_000);
-		return () => clearInterval(timer);
+		tick();
+		const timers = [setInterval(refresh, 60_000), setInterval(tick, 1000)];
+		return () => timers.forEach(clearInterval);
 	});
 </script>
 
 <svelte:head>
-	<title>NoVA Monitor: Northern Virginia on one map</title>
+	<title>NoVA Monitor: Northern Virginia on one screen</title>
 	<meta
 		name="description"
-		content="Weather and flood alerts, stream levels, school results, crime reports and home values for Northern Virginia on one map, with a source for everything."
+		content="Weather and flood alerts, creek levels, school results, crime reports and home values for Northern Virginia on one screen, with a source for everything."
 	/>
 </svelte:head>
 
@@ -79,6 +94,9 @@
 {/snippet}
 
 {#snippet legend(key: Key)}
+	{#if key === 'schools'}
+		<p class="soft">State targets for reading and math</p>
+	{/if}
 	<ul class="legend">
 		{#if key === 'weather'}
 			{@render swatch('warning', 'Severe', 'area')}
@@ -88,136 +106,202 @@
 			{@render swatch('stream', 'Gauge', 'ring')}
 		{:else if key === 'schools'}
 			{#each TARGETS as { color, label } (color)}{@render swatch(color, label)}{/each}
-			{@render swatch('none', 'No results')}
+			{@render swatch(UNKNOWN.color, UNKNOWN.label)}
 		{:else if key === 'crime'}
 			{@render swatch('crime', 'Reports in one ZIP code. A bigger circle means more.')}
 		{:else}
 			{#each HOME_STEPS as { color, label } (color)}{@render swatch(color, label, 'step')}{/each}
 		{/if}
 	</ul>
-	{#if key === 'schools'}
-		<p class="soft">State targets for reading and math</p>
-	{/if}
 {/snippet}
 
 <div class="screen">
-	<div class="map">
-		<!-- loaded separately, so the panel never waits for the map -->
-		{#await import('#lib/Map.svelte') then { default: Map }}
-			<Map layers={visible} {now} bind:chosen />
-		{/await}
-	</div>
+	<header>
+		<h1>NoVA Monitor</h1>
+		<p class={['status', behind && 'behind']} role="status">
+			{#if behind}
+				{behind} of {ALL.length} sources out of date
+			{:else if waiting}
+				Loading…
+			{:else}
+				All {ALL.length} sources up to date
+			{/if}
+		</p>
+		<p class="time">{time}</p>
+	</header>
 
 	<main>
-		<div class="masthead">
-			<h1>NoVA Monitor</h1>
-			<p class="soft">Public data for Northern Virginia. Pick layers, then click the map.</p>
+		<div class="map">
+			<!-- loaded separately, so the panels never wait for the map -->
+			{#await import('#lib/Map.svelte') then { default: Map }}
+				<Map layers={visible} {now} bind:chosen />
+			{/await}
+			<details class="layers" bind:open={listOpen}>
+				<summary>Layers</summary>
+				{#each GROUPS as group (group.title)}
+					<fieldset>
+						<legend>{group.title}</legend>
+						{#each group.layers as { key, title } (key)}
+							<label><input type="checkbox" bind:checked={shown[key]} />{title}</label>
+							{#if shown[key]}
+								<div class="key">{@render legend(key)}</div>
+							{/if}
+						{/each}
+					</fieldset>
+				{/each}
+			</details>
 		</div>
 
-		{#each GROUPS as group (group.title)}
-			<section>
-				<h2>{group.title}</h2>
-				{#each group.layers as { key, title } (key)}
-					{const layer = $derived(layers[key] as Layer | undefined)}
-					{const status = $derived(layer && age(layer, now))}
-					<div class="layer">
-						<label>
-							<input type="checkbox" bind:checked={shown[key]} onchange={() => toggle(key)} />
-							{title}
-						</label>
-						{#if shown[key]}
-							<div class="about">
-								{#if layer && status}
-									<p>{summary(key, layer, status.stale)}</p>
-									{@render legend(key)}
-									<p class={['soft', status.stale && 'stale']}>
-										{status.label} · <a href={layer.source.url}>{layer.source.name}</a>
-									</p>
-									{#if layer.features.length}
-										<details>
-											<summary>List</summary>
-											<ul class="list">
-												{#each items(key) as item (item.properties.id)}
-													{const { name, value } = $derived(row(item))}
-													<li>
-														<button onclick={() => (chosen = { key, id: item.properties.id })}>
-															<span>{name}</span><span class="value">{value}</span>
-														</button>
-													</li>
-												{/each}
-											</ul>
-										</details>
-									{/if}
-								{:else if failed[key]}
-									<p class="soft">Couldn't load this. Trying again every minute.</p>
-								{:else}
-									<p class="soft">Loading…</p>
-								{/if}
-							</div>
-						{/if}
-					</div>
-				{/each}
-			</section>
-		{/each}
-
-		<footer class="soft">
-			Not an emergency service. For official warnings see
-			<a href="https://www.weather.gov/lwx/">weather.gov</a>. In an emergency call 911.
-		</footer>
+		<div class="panels">
+			{#each ALL as { key, title } (key)}
+				<Panel
+					{key}
+					{title}
+					layer={layers[key]}
+					failed={failed[key]}
+					{now}
+					onchoose={(id) => choose(key, id)}
+				/>
+			{/each}
+		</div>
 	</main>
+
+	<footer>
+		Not an emergency service. For official warnings see
+		<a href="https://www.weather.gov/lwx/">weather.gov</a>. In an emergency call 911.
+	</footer>
 </div>
 
 <style>
 	.screen {
 		display: grid;
-		grid-template-columns: 340px 1fr;
+		grid-template-rows: auto minmax(0, 1fr) auto;
 		height: 100dvh;
+		background: var(--ground);
 	}
 
-	.map {
-		position: relative;
-		order: 1;
-	}
-
-	main {
-		overflow-y: auto;
-		padding: var(--space-4);
+	header,
+	footer {
+		padding: var(--space-2) var(--space-3);
 		background: var(--paper);
-		box-shadow: 0 0 16px rgb(0 0 0 / 0.18);
-		z-index: 1;
+	}
+
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--space-3);
+		border-bottom: 1px solid var(--rule);
 	}
 
 	h1 {
-		font-size: var(--text-masthead);
+		font-size: var(--text-title);
 		font-weight: 780;
-		line-height: 1.15;
-		letter-spacing: -0.03em;
+		letter-spacing: -0.02em;
 	}
 
-	.soft {
+	.status {
 		font-size: var(--text-small);
-		color: var(--ink-soft);
 	}
 
-	.soft a {
+	.status::before {
+		content: '';
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: 6px;
+		border-radius: 50%;
+		background: var(--fresh);
+	}
+
+	.behind {
+		font-weight: 600;
+	}
+
+	.behind::before {
+		background: var(--watch);
+	}
+
+	.time {
+		margin-left: auto;
+		color: var(--ink-soft);
+		font-size: var(--text-small);
+	}
+
+	footer {
+		border-top: 1px solid var(--rule);
+		color: var(--ink-soft);
+		font-size: var(--text-tiny);
+	}
+
+	footer a {
 		color: inherit;
 	}
 
-	section {
-		margin-top: var(--space-4);
+	main {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 42%;
+		min-height: 0;
 	}
 
-	h2 {
-		padding-bottom: var(--space-1);
-		border-bottom: 1px solid var(--ink);
+	/* The map and everything on it is dark in both themes. */
+	.map {
+		position: relative;
+		color-scheme: dark;
+		background: var(--paper);
+		color: var(--ink);
+	}
+
+	.panels {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-rows: auto;
+		grid-auto-rows: minmax(240px, 1fr);
+		gap: var(--space-2);
+		overflow-y: auto;
+		padding: var(--space-2);
+	}
+
+	.panels > :global(.weather) {
+		grid-column: 1 / -1;
+		max-height: 240px;
+	}
+
+	.layers {
+		position: absolute;
+		top: var(--space-2);
+		left: var(--space-2);
+		z-index: 2; /* over the map, under its pop-up */
+		width: 256px;
+		max-height: calc(100% - 48px);
+		overflow-y: auto;
+		padding: var(--space-2) 12px;
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		background: color-mix(in srgb, var(--paper) 92%, transparent);
 		font-size: var(--text-small);
-		font-weight: 600;
-		color: var(--ink-soft);
 	}
 
-	.layer {
-		padding: var(--space-2) 0;
-		border-bottom: 1px solid var(--rule);
+	.layers:not([open]) {
+		width: auto;
+	}
+
+	summary {
+		font-weight: 650;
+		cursor: pointer;
+	}
+
+	fieldset {
+		margin: var(--space-2) 0 0;
+		padding: 0;
+		border: 0;
+	}
+
+	legend,
+	.soft {
+		padding: 0;
+		color: var(--ink-soft);
+		font-size: var(--text-tiny);
 	}
 
 	label {
@@ -225,33 +309,25 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-height: 28px;
-		font-weight: 600;
 		cursor: pointer;
 	}
 
 	input {
-		width: 18px;
-		height: 18px;
+		width: 16px;
+		height: 16px;
 		margin: 0;
 		accent-color: var(--accent);
 	}
 
-	.about {
-		display: grid;
-		gap: var(--space-1);
-		padding-left: 26px;
-		font-size: var(--text-small);
-	}
-
-	.stale {
-		color: var(--ink);
-		font-weight: 600;
+	.key {
+		padding: 0 0 var(--space-1) 24px;
+		font-size: var(--text-tiny);
 	}
 
 	.legend {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-3);
+		gap: 2px 12px;
 	}
 
 	.legend li {
@@ -262,8 +338,8 @@
 
 	.swatch {
 		flex: none;
-		width: 11px;
-		height: 11px;
+		width: 10px;
+		height: 10px;
 		border-radius: 50%;
 		background: var(--color);
 	}
@@ -285,66 +361,37 @@
 		border-radius: 2px;
 	}
 
-	summary {
-		width: fit-content;
-		color: var(--accent);
-		cursor: pointer;
+	@media (min-width: 2800px) {
+		.panels {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
 	}
 
-	.list {
-		max-height: 260px;
-		overflow-y: auto;
+	@media (max-width: 1339px) {
+		.panels {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
-	.list button {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-3);
-		width: 100%;
-		padding: 6px 0;
-		border: 0;
-		border-bottom: 1px solid var(--rule);
-		background: none;
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.list button:hover {
-		background: var(--accent-wash);
-	}
-
-	.value {
-		flex: none;
-		color: var(--ink-soft);
-	}
-
-	.value::first-letter {
-		text-transform: uppercase;
-	}
-
-	footer {
-		margin-top: var(--space-4);
-	}
-
-	/* Phones: the map fills the screen and the panel slides up over it. */
-	@media (max-width: 760px) {
-		.screen {
+	/* Small screens: the page scrolls, with the map first and the panels under it. */
+	@media (max-width: 900px) {
+		.screen,
+		main {
 			display: block;
 			height: auto;
 		}
 
 		.map {
-			position: fixed;
-			inset: 0;
+			height: 60dvh;
 		}
 
-		main {
-			position: relative;
-			margin-top: 60dvh;
-			min-height: 40dvh;
-			padding: var(--space-3);
+		.panels {
+			grid-auto-rows: auto;
 			overflow: visible;
-			border-radius: 16px 16px 0 0;
+		}
+
+		.panels > :global(section) {
+			max-height: 380px;
 		}
 	}
 </style>

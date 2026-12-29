@@ -89,6 +89,18 @@ def test_streams_drop_quiet_and_distant_gauges(run_job, levels, tmp_path):
     )
 
 
+def test_streams_carry_their_recent_path(run_job, levels, tmp_path):
+    run_job(usgs, levels)
+    for reading in (f["properties"] for f in levels["readings"]):
+        if reading["time"] == NOW.isoformat():
+            reading.update(time=(NOW - timedelta(hours=2)).isoformat(), value="1.5")
+    run_job(usgs, levels)
+    for stream in published(tmp_path, "streams")["features"]:
+        p = stream["properties"]
+        assert p["trend"] == [1.5, p["value"]], "oldest first, ending at the latest level"
+        assert datetime.fromisoformat(p["trend_from"]) == NOW - timedelta(hours=2)
+
+
 def test_running_twice_does_not_duplicate(run_job, levels, db):
     run_job(usgs, levels)
     before = db.execute("select count(*) from raw.readings").fetchone()
@@ -141,6 +153,8 @@ def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):
     now, before = float(row[months[-1]]), float(row[months[-13]])
     assert springfield["properties"]["home_value"] == round(now)
     assert springfield["properties"]["home_value_change"] == round(100 * (now / before - 1), 1)
+    assert len(springfield["properties"]["trend"]) == 13
+    assert springfield["properties"]["trend"][-1] == round(now)
     assert "Polygon" in springfield["geometry"]["type"]
 
 

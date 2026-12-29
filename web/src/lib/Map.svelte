@@ -20,7 +20,7 @@
 		/** the layers to draw */
 		layers: Layers;
 		now: Date;
-		/** set by the panel to show one item */
+		/** set by the panels to show one item */
 		chosen: Selection | null;
 	} = $props();
 
@@ -35,7 +35,6 @@
 	let content: HTMLDivElement;
 	let map = $state.raw<maplibre.Map>();
 	let popup: maplibre.Popup;
-	let dark = $state(false);
 	let failed = $state(false);
 
 	/** Everything under the last click, and which of it the pop-up shows. */
@@ -45,11 +44,6 @@
 	const item = $derived(hit && find(layers, hit.key, hit.id));
 
 	onMount(() => {
-		const scheme = matchMedia('(prefers-color-scheme: dark)');
-		const follow = () => (dark = scheme.matches);
-		follow();
-		scheme.addEventListener('change', follow);
-
 		maplibre.setWorkerUrl(workerUrl);
 		maplibre.addProtocol('pmtiles', new Protocol().tile);
 		popup = new maplibre.Popup({ closeOnClick: false, maxWidth: '320px', anchor: 'bottom' });
@@ -73,13 +67,10 @@
 			});
 			created.once('style.load', () => (map = created));
 		} catch {
-			failed = true; // no WebGL: the lists still show everything
+			failed = true; // no WebGL: the panels still show everything
 		}
 
-		return () => {
-			scheme.removeEventListener('change', follow);
-			created?.remove();
-		};
+		return () => created?.remove();
 	});
 
 	// MapLibre compares the new style with the old one and changes only what differs.
@@ -87,7 +78,7 @@
 		map?.setStyle(style());
 	});
 
-	// Something was chosen in the panel: go there and open it.
+	// Something was chosen in a panel: go there and open it.
 	$effect(() => {
 		const target = chosen && map && find(layers, chosen.key, chosen.id);
 		if (!target) return;
@@ -95,7 +86,7 @@
 		const selection = chosen!;
 		chosen = null;
 		popup.remove();
-		scrollTo({ top: 0 }); // on phones the panel may be covering the map
+		scrollTo({ top: 0 }); // on phones the map may be scrolled out of view
 		map!.once('moveend', () => show([selection], bounds.getCenter()));
 		map!.fitBounds(bounds, { padding: edges(), maxZoom: 13 });
 	});
@@ -124,9 +115,7 @@
 		const area = container.getBoundingClientRect();
 		const gap = 12;
 		const x = Math.min(0, box.left - area.left - gap) + Math.max(0, box.right - area.right + gap);
-		const y =
-			Math.min(0, box.top - area.top - gap) +
-			Math.max(0, box.bottom - area.bottom + edges().bottom);
+		const y = Math.min(0, box.top - area.top - gap) + Math.max(0, box.bottom - area.bottom + gap);
 		if (x || y) map!.panBy([x, y]);
 	}
 
@@ -153,10 +142,10 @@
 		return bounds;
 	}
 
-	/** On phones the panel covers the lower part of the map. */
+	/** On wide screens the layer list covers the left side of the map. */
 	function edges() {
-		const phone = matchMedia('(max-width: 760px)').matches;
-		return { top: 40, left: 32, right: 32, bottom: phone ? innerHeight * 0.42 : 40 };
+		const wide = matchMedia('(min-width: 901px)').matches;
+		return { top: 24, left: wide ? 280 : 24, right: 48, bottom: 32 };
 	}
 
 	function token(name: string): string {
@@ -166,10 +155,8 @@
 	}
 
 	function style(): maplibre.StyleSpecification {
-		const theme = dark ? 'dark' : 'light';
-		// the dark theme's own names are too faint once a layer is under them
-		const names = dark ? { city_label: '#d3d8da', subplace_label: '#a3acb0' } : {};
-		const flavor = { ...namedFlavor(theme), ...names };
+		// the theme's own names are too faint once a layer is under them
+		const flavor = { ...namedFlavor('dark'), city_label: '#d3d8da', subplace_label: '#a3acb0' };
 		const base = basemap('basemap', flavor, { lang: 'en' }).filter(
 			({ id }) => id !== 'pois'
 		);
@@ -207,7 +194,7 @@
 		return {
 			version: 8,
 			glyphs: `${ASSETS}/fonts/{fontstack}/{range}.pbf`,
-			sprite: `${ASSETS}/sprites/v4/${theme}`,
+			sprite: `${ASSETS}/sprites/v4/dark`,
 			sources: {
 				basemap: {
 					type: 'vector',
@@ -228,7 +215,7 @@
 					source: 'homes',
 					paint: {
 						'fill-color': value,
-						'fill-opacity': isOpen(0.85, dark ? 0.4 : 0.6), // light enough to read the place names
+						'fill-opacity': isOpen(0.85, 0.4), // light enough to read the place names
 						'fill-outline-color': token('paper')
 					}
 				},
@@ -332,7 +319,7 @@
 
 <div class="map" bind:this={container} role="region" aria-label="Map of Northern Virginia"></div>
 {#if failed}
-	<p class="failed">This browser can't draw the map. Everything on it is in the lists.</p>
+	<p class="failed">This browser can't draw the map. Everything on it is in the panels.</p>
 {/if}
 
 <!-- MapLibre moves this into its pop-up -->
@@ -440,15 +427,7 @@
 		color: inherit;
 	}
 
-	@media (prefers-color-scheme: dark) {
-		.map :global(.maplibregl-ctrl-group) {
-			filter: invert(1);
-		}
-	}
-
-	@media (max-width: 760px) {
-		.map :global(.maplibregl-ctrl-bottom-right) {
-			bottom: 40dvh;
-		}
+	.map :global(.maplibregl-ctrl-group) {
+		filter: invert(1);
 	}
 </style>

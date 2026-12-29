@@ -31,8 +31,7 @@ One place for public information about Northern Virginia: live, sourced, and goo
 
 | Screen | Shows | Answers |
 |---|---|---|
-| Today (home) | Daily brief, small map, what's unusual | What's different today? |
-| Map | All layers, layer picker, time of last update per layer | Where is it happening? |
+| Dashboard (home) | Map with a layer picker, a live panel per source, and later the daily brief and what's unusual | What's different today, and where? |
 | Place (`/place/22030`) | Current alerts, trends and charts for one area | What's true about my place? |
 | Sources | Every source, its license, freshness and last failure | Can I trust this? |
 
@@ -40,21 +39,22 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 
 ## Design
 
-The look: a real map with green parks and blue water, a clean layer list beside it, and details in a pop-up where you click.
+The look: a live dashboard. A status bar on top, a dark map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
 
-- **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first, and only those are downloaded
+- **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first
+- **Panels:** one per source, each with its age, totals, and every item with its trend. Alerts lead with the most severe and creeks with the fastest rising; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
-- **Basemap:** colored, light and dark versions, no points of interest clutter
+- **Basemap:** always dark so the layers stand out, no points of interest clutter. Panels follow the visitor's light or dark theme
 - **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark
 - **Type:** one family (Inter), tabular numerals for all numbers
 - **Numbers:** always with unit, date and source link; a sparkline beside every metric
-- **Layout:** 8px spacing grid; on phones the map is full screen with a bottom sheet
+- **Layout:** 8px spacing grid; on phones the map comes first and the panels follow under it
 - **States:** every layer has loading, empty, stale and failed states designed up front
 - **Motion:** only to show change (a new alert fades in); respects reduced-motion
 - **Access:** WCAG AA contrast, keyboard use for everything outside the map canvas, a text list alternative for each map layer
-- **Speed:** first screen under 2 seconds on a mid-range phone; the map loads after the brief
+- **Speed:** first screen under 2 seconds on a mid-range phone; the map loads after the panels
 
-All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup of the four screens comes before any frontend code.
+All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup of the three screens comes before any frontend code.
 
 ## Data sources
 
@@ -211,7 +211,7 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 | Published data | Cloudflare R2 + CDN | No egress fees, survives traffic spikes |
 | Basemap | Protomaps (one PMTiles file) | Self-hosted, no tile server, fully styleable |
 | Map | MapLibre GL JS, TypeScript | Open, fast, works with PMTiles |
-| Site | SvelteKit, static build | Four static screens, small pages |
+| Site | SvelteKit, static build | Three static screens, small pages |
 | Charts | Observable Plot | Clean defaults, small API |
 | AI brief | Any small LLM with structured output | It only rewrites; a cheap model is enough |
 | Hosting | Cloudflare Pages (site), one small VPS with Docker Compose (database and runner) | Two moving parts |
@@ -224,7 +224,7 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 | Tool | Add when |
 |---|---|
 | FastAPI | Something needs a query a file can't answer: address search, public API, MCP server |
-| Tailwind or a component library | Never needed for four screens; one CSS file of tokens is enough |
+| Tailwind or a component library | Never needed for three screens; one CSS file of tokens is enough |
 
 ## Repo structure
 
@@ -259,7 +259,7 @@ nova-monitor/
 - [ ] Replace any source that can't be automated
 - [x] Load county and city boundaries
 - [x] Load ZIP boundaries
-- [ ] Make a one-page mockup of the four screens and the token file
+- [ ] Make a one-page mockup of the three screens and the token file
 
 **Done when:** six samples are saved and documented, and the mockup exists
 
@@ -276,6 +276,7 @@ nova-monitor/
 - [x] Add housing, crime and schools
 - [ ] Add Metro (needs a WMATA key)
 - [x] Layer list with checkboxes, legends and pop-ups
+- [x] Dashboard: status bar, map and a panel per source
 - [ ] Add the state's overall school rating (needs a yearly manual download)
 - [ ] Add checks for missing, stale and duplicate data
 - [ ] Build the Sources screen
@@ -296,7 +297,7 @@ nova-monitor/
 - [ ] Ship the template version first, then the LLM rewrite
 - [ ] Reject any rewrite with a number or source not found in the facts
 - [ ] Test on 50 labeled examples
-- [ ] Build the Today screen
+- [ ] Add the brief to the dashboard
 
 **Done when:** no unsupported numbers appear in the test set
 
@@ -497,6 +498,18 @@ School ratings come from the state only. GreatSchools and Niche ratings are prop
 ### Local news
 
 Link only, never copied: ARLnow, FFXnow, ALXnow, Loudoun Now, InsideNoVa, Prince William Times, county newsrooms. Shown as headlines with a link, if each site's terms allow.
+
+Terms checked December 2026: none can be used yet without written permission.
+
+| Site | Feed | Terms |
+|---|---|---|
+| ARLnow, FFXnow, ALXnow (Local News Now) | RSS | Personal viewing only, no public display. FFXnow and ALXnow checked through ARLnow's terms, same owner |
+| Potomac Local | RSS | No copying or publishing without written consent |
+| Loudoun Now | RSS | No automated access |
+| Prince William Times | RSS | No terms page found, ask |
+| InsideNoVa | Blocks automated requests | Not used |
+
+Next step: one email to each asking to show headlines with links.
 
 ### Not used, on purpose
 
