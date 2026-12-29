@@ -10,11 +10,11 @@ A dashboard of Northern Virginia built from public data: a map with layers you c
 
 | Layer | Source | Updates |
 |---|---|---|
-| Local news headlines | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | 30 min |
-| Police and county news | Fairfax County Police, Loudoun County | 30 min |
-| Weather and flood alerts | National Weather Service | 5 min |
+| Local news headlines | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | Hourly |
+| Police and county news | Fairfax County Police, Loudoun County | Hourly |
+| Weather and flood alerts | National Weather Service | Hourly |
 | Rain radar | National Weather Service, loaded live by the visitor's browser | 5 min |
-| Creek and river levels | U.S. Geological Survey | 15 min |
+| Creek and river levels | U.S. Geological Survey | Hourly |
 | Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
 | Home values and rents | Zillow Research | Monthly, checked weekly |
 
@@ -30,11 +30,31 @@ make update      # fetch and publish every source once
 make web         # http://localhost:5173
 ```
 
-To keep the data updating, run `make pipeline` in a second terminal. Its screen is at http://localhost:3000.
+To keep the data updating on your machine, run `make pipeline` in a second terminal. It updates more often than the live site. Its screen is at http://localhost:3000.
 
 After you pull new code, run `make setup` again and restart `make pipeline`.
 
 `make check` runs everything CI runs.
+
+## Deploy
+
+GitHub fetches the data on a schedule ([update.yml](.github/workflows/update.yml)) and uploads it to a Cloudflare R2 bucket. Cloudflare builds the site when `main` changes, and [worker.js](web/worker.js) serves the files from the bucket. The bucket also keeps the database between runs, which is never served.
+
+1. **Test the sources.** In GitHub, open Actions, then "Update data", then "Run workflow". Without the settings below it only fetches and checks.
+2. **Create the bucket.** In Cloudflare R2, create a bucket named `nova-monitor`, and an API token with "Object Read & Write" for that bucket only.
+3. **Connect GitHub to it.** Under Settings, then "Secrets and variables", then Actions, add:
+
+   | Kind | Name | Value |
+   |---|---|---|
+   | Secret | `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+   | Secret | `R2_ACCESS_KEY_ID` | from the token |
+   | Secret | `R2_SECRET_ACCESS_KEY` | from the token |
+   | Variable | `R2_BUCKET` | `nova-monitor` (this also turns the schedule on) |
+
+4. **Fill it.** Run "Update data" again with "Also refresh the background map" ticked. Repeat that every few months.
+5. **Publish the site.** In Cloudflare Workers, import this repository with the name `nova-monitor`, root directory `web`, build command `npm run build` and deploy command `npx wrangler deploy`.
+
+GitHub turns the schedule off after 60 days without activity in the repository. Turn it back on from the Actions page.
 
 ## How it works
 
@@ -59,13 +79,14 @@ The site only reads files and never talks to the database. The one exception to 
 ## Add a source
 
 1. Add `pipelines/connectors/<name>.py` with `fetch(client)` and `parse(raw)`.
-2. Add an entry to `pipelines/sources.yaml`, and its name to `update` in the `Makefile`. The job and schedule are created from the entry.
-3. Add a dbt model with tests in `dbt/models/`.
+2. Add an entry to `pipelines/sources.yaml`, and its name to `SOURCES` in the `Makefile`. The job and schedule are created from the entry.
+3. Add a dbt model with tests in `dbt/models/`. If it should update hourly or daily on the live site, add its name to `.github/workflows/update.yml`; otherwise it runs weekly.
 4. Save a small real response in `tests/fixtures/` and test `parse` on it.
 5. In `web/src/lib/`, add the layer to `layers.ts` (its panel is built from there), its colors to `Map.svelte` and its pop-up to `Details.svelte`. Its legend goes in `web/src/routes/+page.svelte`.
 
 ## Limits
 
+- The live site updates hourly at best, and GitHub can start a run late or skip it. A flood warning can be more than an hour late, so check weather.gov.
 - Creek trends start when the pipeline first runs and cover up to 24 hours.
 - Creek and river levels are provisional USGS data. They are feet above each gauge's own zero mark, so they can't be compared between gauges.
 - Alerts issued by county are drawn as the whole county.

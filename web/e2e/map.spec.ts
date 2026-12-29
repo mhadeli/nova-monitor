@@ -118,6 +118,10 @@ test('every source has a panel, and choosing a line shows it on the map', async 
 		crime: layer(3, [crime])
 	});
 	await expect(page.getByText('1 in effect')).toBeVisible();
+	// the map is dark even when the page is light, so their text colors differ
+	const ink = (selector: string) =>
+		page.locator(selector).evaluate((element) => getComputedStyle(element).color);
+	expect(await ink('.layers')).not.toBe(await ink('h1'));
 	await expect(page.getByText(/^3 reports in 7 days/)).toBeVisible();
 
 	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
@@ -182,7 +186,7 @@ test('says so when data is old, and hides alerts that have ended', async ({ page
 test('one source failing does not hide the other', async ({ page }) => {
 	await open(page, { news: layer(3, [story]) });
 	const weather = page.getByRole('region', { name: 'Weather and floods' });
-	await expect(weather).toContainText("Couldn't load this. Trying again every minute.");
+	await expect(weather).toContainText("Couldn't load this. Trying again every 5 minutes.");
 	await expect(page.getByText('1 headline from the last 7 days')).toBeVisible();
 });
 

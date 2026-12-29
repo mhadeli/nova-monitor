@@ -109,7 +109,7 @@
 				{/each}
 			</p>
 		{:else if failed}
-			<p class="summary">Couldn't load this. Trying again every minute.</p>
+			<p class="summary">Couldn't load this. Trying again every 5 minutes.</p>
 		{:else}
 			<p class="summary">Loading…</p>
 		{/if}

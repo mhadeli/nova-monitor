@@ -3,6 +3,11 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	build: {
+		// These browsers know light-dark(). For older ones the build rewrites it in a way that ignores
+		// the map's own dark color scheme.
+		cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5']
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
