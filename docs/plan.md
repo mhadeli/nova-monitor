@@ -1,0 +1,510 @@
+# NoVA Monitor: Project Plan
+
+One place for public information about Northern Virginia: live, sourced, and good to look at.
+
+**Two questions it answers:**
+
+1. What's different in Northern Virginia today? (map and daily brief)
+2. What's true about my place? (one page per county, city and ZIP)
+
+## Goals
+
+- Show weather, water, transit, housing, crime and school data on one map
+- Give every county, city and ZIP its own page with the same data
+- Publish a short daily brief with a source for every statement
+- Show how fresh each source is, and say so when one fails
+- Make adding a new source a one-file job
+- Get 10 local residents to try it and give feedback
+
+"All public information" is the direction, not version 1. Version 1 ships six layers on a design that makes source number 30 cheap to add. The full list of candidate sources is in the [source catalog](#source-catalog).
+
+**Not in version 1:** user accounts, mobile app, address search, live police calls, power outages, neighborhood "safety scores", a public API
+
+## Region
+
+- **Counties:** Arlington, Fairfax, Loudoun, Prince William
+- **Cities:** Alexandria, Fairfax, Falls Church, Manassas, Manassas Park
+- Boundaries come from Census TIGER files, loaded once into an `areas` table (county, city, ZIP)
+- Every record is matched to an area when it is stored, so every screen can filter by place
+
+## Screens
+
+| Screen | Shows | Answers |
+|---|---|---|
+| Today (home) | Daily brief, small map, what's unusual | What's different today? |
+| Map | All layers, layer picker, time of last update per layer | Where is it happening? |
+| Place (`/place/22030`) | Current alerts, trends and charts for one area | What's true about my place? |
+| Sources | Every source, its license, freshness and last failure | Can I trust this? |
+
+Search in version 1 matches ZIPs and place names from a list shipped with the site. No address is sent anywhere.
+
+## Design
+
+The look: a calm weather app crossed with a newspaper front page. The data is the only thing with color.
+
+- **Basemap:** muted grey, light and dark versions, no points of interest clutter
+- **Color:** one accent color for the brand; other color only means severity (normal, worth watching, unusual), in a colorblind-safe scale
+- **Type:** one family (Inter), tabular numerals for all numbers
+- **Numbers:** always with unit, date and source link; a sparkline beside every metric
+- **Layout:** 8px spacing grid; on phones the map is full screen with a bottom sheet
+- **States:** every layer has loading, empty, stale and failed states designed up front
+- **Motion:** only to show change (a new alert fades in); respects reduced-motion
+- **Access:** WCAG AA contrast, keyboard use for everything outside the map canvas, a text list alternative for each map layer
+- **Speed:** first screen under 2 seconds on a mid-range phone; the map loads after the brief
+
+All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup of the four screens comes before any frontend code.
+
+## Data sources
+
+### Tier 1: version 1
+
+| Layer | Source | Refresh | Access |
+|---|---|---|---|
+| Weather alerts | National Weather Service API | 5 min | No key |
+| Stream levels | USGS Water Data API | 15 min | Free key |
+| Metro delays | WMATA API | 2 min | Free key |
+| Home values and rents | Zillow Research CSV | Monthly | Download |
+| Crime | Fairfax County Police weekly data | Weekly | Confirm format |
+| Schools | VDOE School Quality Profiles, NCES school locations | Yearly | Download |
+
+Schools are in version 1 because they are a once-a-year file load, not a live feed. Each school shows the state's own rating and the numbers behind it.
+
+### Tier 2: after launch, through shared connectors
+
+Most county data sits on ArcGIS open data hubs, most transit agencies publish GTFS, and most federal statistics come as a CSV or simple API. One connector per platform covers many layers.
+
+| Topic | Layers | Connector |
+|---|---|---|
+| Land | Permits, zoning, assessments, parks, school boundaries | ArcGIS (generic) |
+| Transport | Local buses, VRE, road incidents, crashes, airport delays, bikeshare, EV chargers | GTFS (generic) and custom |
+| Environment | Air quality, tidal flooding, flood zones, drought | Custom |
+| People and economy | Population, income, jobs, federal spending | CSV/API (generic) |
+| Housing | Rent benchmarks, price index, units permitted | CSV/API (generic) |
+| Safety | Other NoVA police agencies, state and FBI yearly totals | Custom |
+| Health | Tract-level health estimates, state health data | CSV/API (generic) |
+
+Order within tier 2: whatever the 10 residents ask for first.
+
+### Tier 3: civic records
+
+Board and school board meetings, zoning cases, data center proposals, election results, budgets, state bills. These are documents more than data, and need their own work.
+
+Every tier 2 and 3 source needs the same week 1 check as tier 1 (format, update time, terms) before any code. The source-by-source list, and what is left out on purpose, is in the [source catalog](#source-catalog).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Public sources] --> B[Runner and connectors]
+    B --> R[(Raw files)]
+    B --> C[(PostgreSQL + PostGIS)]
+    C --> G[Change detection]
+    G --> H[Daily brief]
+    C --> P[Publisher]
+    H --> P
+    P --> S[Object storage + CDN]
+    S --> W[Static site: map, place pages, sources]
+```
+
+**The main idea:** the site never talks to the database. A publisher writes small files (GeoJSON, JSON, map tiles) to object storage, and the site reads those files.
+
+Why:
+
+- Traffic peaks during storms, exactly when a database-backed site is most likely to fall over; files on a CDN don't
+- "Keep the last good data" needs no code: the old file stays until a good new one replaces it
+- No API server to build, secure, or pay for
+- The database can be down for maintenance without the site going down
+
+## System design
+
+### Connector contract
+
+Each source is one file with two functions:
+
+- `fetch()` returns the raw response
+- `parse(raw)` returns a list of records in the common format
+
+Everything else is shared and written once in the runner: schedule, retries with backoff, saving raw files, validation, upsert, logging, and marking a source stale.
+
+`parse` is a pure function, so each connector is tested against the sample file saved in week 1.
+
+### Source registry
+
+One `sources` table (seeded from a YAML file) holds for each source: name, URL, refresh interval, stale-after time, license, attribution text and terms link. The Sources screen and all freshness labels read from it.
+
+### Data model
+
+| Table | Holds | Examples |
+|---|---|---|
+| `areas` | Boundaries | Counties, cities, ZIPs |
+| `sources` | The registry | One row per source |
+| `runs` | Every fetch attempt | Start, end, status, row count, error |
+| `events` | Things that happen | Alerts, delays, incidents, permits |
+| `metrics` | Numbers over time by area | Home values, crime counts |
+| `places` | Things that stay put | Stream gauges, stations, schools |
+| `briefs` | Published briefs and their facts | One row per day |
+
+`events` fields: `id`, `source`, `source_url`, `category`, `title`, `severity`, `geometry`, `area_id`, `observed_at`, `ended_at`, `fetched_at`, `raw`
+
+`metrics` fields: `source`, `source_url`, `metric`, `area_id`, `period`, `value`, `fetched_at`
+
+- `id` is `source:native_id`, so re-running a fetch never creates duplicates
+- `ended_at` lets expired alerts leave the map but stay in history
+- Raw responses are saved to object storage only when their content changes, so a parser bug can be fixed and replayed
+
+### Publisher
+
+Runs after each successful fetch and writes:
+
+| File | Content | Cache |
+|---|---|---|
+| `live/{layer}.geojson` | Current events for one layer | 1 min |
+| `status.json` | Freshness and last run for every source | 1 min |
+| `places/{area_id}.json` | Everything for one place page | 1 hour |
+| `brief/latest.json` | Today's brief | 1 hour |
+| `tiles/*.pmtiles` | Basemap and large static layers | Long |
+
+The site polls `live/` and `status.json` once a minute. Place pages are rebuilt nightly so they work in search results and link previews.
+
+### Failure behaviour
+
+- A failed fetch is retried, then logged in `runs`; the published file is left alone
+- When a source passes its stale-after time, its label turns from "updated 3 min ago" to "stale since 2:10 pm" on every screen
+- A run that returns zero rows or far fewer than usual is treated as failed, not published
+- An external ping after each run alerts me when the runner itself stops
+
+### "Is this unusual?"
+
+- Compare each new value with the same area's history for the same weekday and season
+- Use median and spread, not averages, so one bad week doesn't move the baseline
+- Use count-based limits for small numbers (3 thefts versus 1 is not a 200% rise)
+- Output a label, the numbers behind it, and the comparison period
+
+### Daily brief
+
+1. Change detection produces a list of facts, each with an ID, numbers and a source link
+2. A plain template turns the facts into a brief with no LLM
+3. The LLM rewrites the template version for readability, returning structured output that cites fact IDs
+4. A check rejects the rewrite if it has a number or source not in the facts
+5. If the check fails, the template version is published
+
+The LLM can only make the brief read better. It cannot make it wrong, and its being down does not stop the brief.
+
+### Privacy
+
+- Crime is shown as counts per area and week, never as points
+- No names or exact addresses are stored from police data, including in `raw`
+- No accounts, no cookies, cookieless page counts only
+
+## Tech stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Pipelines | Python, httpx, pydantic, APScheduler | One process, no orchestrator to run |
+| Storage | PostgreSQL + PostGIS | Spatial joins to areas, history for baselines |
+| Transformations | SQL views | A handful of sources doesn't need a modeling tool |
+| Published data | Cloudflare R2 + CDN | No egress fees, survives traffic spikes |
+| Basemap | Protomaps (one PMTiles file) | Self-hosted, no tile server, fully styleable |
+| Map | MapLibre GL JS, TypeScript | Open, fast, works with PMTiles |
+| Site | SvelteKit, static build | Small pages; swap for Next.js if you know React better |
+| Charts | Observable Plot | Clean defaults, small API |
+| AI brief | Any small LLM with structured output | It only rewrites; a cheap model is enough |
+| Hosting | Cloudflare Pages (site), one small VPS with Docker Compose (database and runner) | Two moving parts |
+| Delivery | GitHub Actions | Tests, deploy, nightly place-page build |
+| Monitoring | Healthchecks-style ping per run, uptime check on the site | Know when it stops |
+| Tooling | uv, ruff, pytest | Standard |
+
+**Left out on purpose, and when to add them:**
+
+| Tool | Add when |
+|---|---|
+| Dagster | About 15 sources, or when backfills and dependencies between jobs start to hurt |
+| dbt | SQL views pass about 20, or a second person joins |
+| FastAPI | Something needs a query a file can't answer: address search, public API, MCP server |
+| Tailwind or a component library | Never needed for four screens; one CSS file of tokens is enough |
+
+If part of the goal is a data engineering portfolio, keep Dagster and dbt from the start. Connectors wrap as Dagster assets and nothing else in this design changes.
+
+## Repo structure
+
+```
+nova-monitor/
+├── pipelines/
+│   ├── connectors/     # one file per source: fetch + parse
+│   ├── runner.py       # schedule, retry, validate, upsert, log
+│   ├── publisher.py    # database -> files in object storage
+│   └── sources.yaml    # the registry
+├── sql/                # schema, views, data checks
+├── brief/              # change detection, template, prompt, number check
+├── eval/               # labeled test cases for the brief
+├── web/                # SvelteKit site: today, map, place, sources
+│   └── src/tokens.css  # all design tokens
+├── tests/
+│   └── fixtures/       # saved samples from each source
+├── docs/               # sources, terms, limitations
+├── docker-compose.yml
+├── LICENSE
+└── README.md
+```
+
+## Milestones
+
+### Week 1: Check the data, set the look
+- [ ] Download a sample from all six version 1 sources
+- [ ] Record fields, update times and terms of use
+- [ ] Replace any source that can't be automated
+- [ ] Load area boundaries
+- [ ] Make a one-page mockup of the four screens and the token file
+
+**Done when:** six samples are saved and documented, and the mockup exists
+
+### Week 2: One layer, end to end, in public
+- [ ] Set up Docker, PostgreSQL, the runner and the publisher
+- [ ] Add weather alerts and stream levels
+- [ ] Build the basemap and the map screen with "last updated" labels
+- [ ] Deploy to the real domain
+
+**Done when:** the public map updates without manual work
+
+### Week 3: Complete the layers
+- [ ] Add Metro, housing, crime and schools
+- [ ] Add checks for missing, stale and duplicate data
+- [ ] Build the Sources screen from `status.json`
+- [ ] Break one source on purpose and confirm the stale label appears
+
+**Done when:** all six layers are loaded and the live ones run for 3 days in a row
+
+### Week 4: Place pages and "is this unusual?"
+- [ ] Build the place page for every county, city and ZIP
+- [ ] Compare new values with past values for the same area
+- [ ] Account for season and small counts
+- [ ] Label results: normal, worth watching, unusual
+
+**Done when:** each label shows the numbers behind it
+
+### Week 5: Daily brief
+- [ ] Generate up to 5 items from detected changes only
+- [ ] Ship the template version first, then the LLM rewrite
+- [ ] Reject any rewrite with a number or source not found in the facts
+- [ ] Test on 50 labeled examples
+- [ ] Build the Today screen
+
+**Done when:** no unsupported numbers appear in the test set
+
+### Week 6: Polish and launch
+- [ ] Test on a phone, with a keyboard, and with a screen reader
+- [ ] Meet the speed target
+- [ ] Add uptime checks and a nightly database backup
+- [ ] Write the README with a demo, results and limitations
+- [ ] Get feedback from 10 residents
+
+**Done when:** the site is live and feedback is logged
+
+### Phase 2 (after launch): Many sources
+- [ ] Write the generic ArcGIS and GTFS connectors
+- [ ] Add tier 2 layers one at a time, each with its week 1 check
+- [ ] Add a layer picker grouped by topic
+
+**Done when:** a new ArcGIS layer takes under an hour to add
+
+### Phase 3: Civic records
+- [ ] Board meetings, zoning cases, data center tracker
+- [ ] Add an API only when a feature needs one
+
+## Success measures
+
+| Measure | Target |
+|---|---|
+| Successful pipeline runs | 95% or more |
+| Brief items with a valid source | 100% |
+| Unsupported numbers in the brief | 0 |
+| First screen load on a phone | Under 2 seconds |
+| Accessibility | WCAG AA |
+| Residents who tried it | 10 |
+| Residents who returned the next week | 4 |
+| Time to add a new ArcGIS layer (phase 2) | Under 1 hour |
+
+## Rules
+
+- Don't rank neighborhoods as "safe" or "unsafe"
+- Don't compare crime across counties without explaining differences
+- Don't invent a school score or ranking; show the state's rating and the numbers behind it
+- Don't publish property owner names, even though assessments include them
+- Don't publish names or exact addresses from police data
+- Don't store addresses that visitors search for
+- Link to news stories instead of copying them
+- Point people to official alerts for emergencies
+- Show the license and attribution for every source
+- Don't scrape a site whose terms forbid it; identify the project in every request
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| A source changes or breaks | Test each parser on saved samples, keep last good file, show its age |
+| Terms limit reuse | Check before any code and document per source |
+| The LLM makes a mistake | It only rewrites; check every number; fall back to the template |
+| The project grows too big | No new layers until version 1 is live; tiers are in order |
+| Hosting costs rise | The site is files on a CDN; set a monthly limit on the VPS and LLM |
+| The site looks cluttered as layers grow | Few layers on by default, the rest in the picker; color only for severity |
+| The VPS dies | Nightly backup to object storage; the site stays up on its last files |
+
+## After launch
+
+1. Data center tracker: proposals, zoning and votes near an address
+2. School boundaries and board meeting summaries
+3. Weekly email for a chosen ZIP code
+4. Arlington and Loudoun crime data
+5. Public API and MCP server so AI assistants can query the data, if source terms allow
+
+## Source catalog
+
+Every public source worth considering, grouped by topic. This is the backlog, not a promise: a source moves into the build only after its check (format, update time, terms of use) is recorded here.
+
+**Status:** only the version 1 sources are planned. Everything else is unchecked.
+
+**Shape** says which table a source feeds: `events` (things that happen), `metrics` (numbers over time by area), `places` (things that stay put), `documents` (text records, phase 3).
+
+**Tier:** 1 = version 1, 2 = after launch, 3 = civic records phase.
+
+### Weather and environment
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| National Weather Service API | Alerts, forecasts | 5 min | No key | events | 1 |
+| USGS Water Data API | Stream levels and flow | 15 min | Free key | events, places | 1 |
+| NOAA tide gauges (CO-OPS) | Potomac tidal levels, Old Town flooding | 6 min | No key | events | 2 |
+| AirNow (EPA) | Air quality index | Hourly | Free key | metrics | 2 |
+| FEMA flood hazard layer | Flood zones | Rare | ArcGIS / download | places | 2 |
+| OpenFEMA | Disaster declarations | Daily | No key | events | 2 |
+| US Drought Monitor | Drought level by county | Weekly | Download | metrics | 2 |
+| EPA ECHO / Toxics Release Inventory | Regulated facilities, violations | Varies | API / download | places | 3 |
+| Virginia DEQ | Water quality, permits | Varies | Confirm | places | 3 |
+
+### Transport
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| WMATA API | Rail and bus incidents, elevator outages | 2 min | Free key | events | 1 |
+| GTFS feeds: Fairfax Connector, ART, DASH, Loudoun Transit, OmniRide, VRE | Routes, stops, live delays where offered | Live / seasonal | Download | events, places | 2 |
+| VDOT / 511 Virginia | Road incidents, closures, work zones | Minutes | Request access | events | 2 |
+| Virginia crash data (VDOT / DMV) | Crashes by location and severity | Monthly | ArcGIS / download | metrics | 2 |
+| VDOT traffic counts | Daily traffic volume by road | Yearly | Download | metrics | 2 |
+| FAA airport status | Delays at IAD and DCA | Minutes | No key | events | 2 |
+| Capital Bikeshare (GBFS) | Station locations and availability | 1 min | No key | places | 2 |
+| Alternative Fuels Data Center (NREL) | EV charger locations | Daily | Free key | places | 2 |
+| MWAA statistics | Airport passenger counts | Monthly | PDF / download | metrics | 3 |
+
+### Schools and children
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| VDOE School Quality Profiles | State performance rating, accreditation, test pass rates, absenteeism, graduation | Yearly | Download | metrics | 1 |
+| NCES (Common Core of Data, EDGE) | School locations, enrollment, grades served | Yearly | Download | places | 1 |
+| VDOE fall membership | Enrollment by school, grade and group | Yearly | Download | metrics | 2 |
+| School attendance boundaries | Which school serves which address | Yearly | County ArcGIS hubs | places | 2 |
+| School board agendas and minutes | Decisions, boundary changes, budgets | Per meeting | Confirm per district | documents | 3 |
+| SCHEV | College enrollment and outcomes (GMU, NOVA CC) | Yearly | Download | metrics | 3 |
+| Virginia child care licensing | Licensed child care locations, inspections | Varies | Search portal, confirm | places | 3 |
+
+School ratings come from the state only. GreatSchools and Niche ratings are proprietary and are not used.
+
+### Housing and land
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| Zillow Research | Home values, rents by ZIP | Monthly | Download | metrics | 1 |
+| County real estate assessments | Assessed values, sales | Yearly / monthly | County ArcGIS hubs | metrics | 2 |
+| County building permits | New construction, renovations | Daily / weekly | County ArcGIS hubs | events | 2 |
+| County zoning and land use | Zoning districts, pending cases | Varies | County ArcGIS hubs | places, events | 2 |
+| HUD Fair Market Rents and income limits | Rent benchmarks | Yearly | Free key | metrics | 2 |
+| FHFA House Price Index | Price trend by county and ZIP | Quarterly | Download | metrics | 2 |
+| Census Building Permits Survey | Housing units permitted | Monthly | Download | metrics | 2 |
+| Redfin Data Center | Sales, inventory, days on market | Monthly | Download, check terms | metrics | 2 |
+| Eviction filings (court data) | Filings by area | Varies | Confirm | metrics | 3 |
+
+### Public safety
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| Fairfax County Police | Weekly crime data | Weekly | Confirm format | metrics | 1 |
+| Arlington, Alexandria, Loudoun, Prince William police | Incident data | Varies | Confirm per agency | metrics | 2 |
+| Virginia State Police, Crime in Virginia | Yearly totals by agency | Yearly | Download | metrics | 2 |
+| FBI Crime Data Explorer | Yearly totals, comparable definitions | Yearly | Free key | metrics | 2 |
+| County fire and EMS | Station locations, response data | Varies | County ArcGIS hubs | places | 3 |
+
+### People and economy
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| Census ACS | Population, income, commute, language, housing | Yearly | Free key | metrics | 2 |
+| BLS local unemployment (LAUS) | Unemployment by county | Monthly | Free key | metrics | 2 |
+| BLS employment and wages (QCEW) | Jobs and pay by industry | Quarterly | Download | metrics | 2 |
+| USAspending | Federal contracts and grants by county | Daily | No key | metrics | 2 |
+| BEA | County income and GDP | Yearly | Free key | metrics | 2 |
+| Weldon Cooper Center (UVA) | Official Virginia population estimates | Yearly | Download | metrics | 2 |
+| Census County Business Patterns | Businesses by type and ZIP | Yearly | Free key | metrics | 3 |
+| IRS migration data | Who moves in and out, by county | Yearly | Download | metrics | 3 |
+
+### Health
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| CDC PLACES | Health estimates by census tract | Yearly | No key | metrics | 2 |
+| Virginia Department of Health data portal | Disease, overdose, vaccination | Varies | Download | metrics | 2 |
+| CMS Care Compare | Hospital and nursing home quality | Quarterly | Download | places, metrics | 3 |
+| VDH restaurant inspections | Inspection results | Daily | Portal only, check terms | events | 3 |
+
+### Government and civic
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| Board of supervisors and city council agendas | Meetings, votes, documents | Per meeting | Confirm per locality | documents | 3 |
+| Planning commission and zoning cases | Rezonings, data center proposals | Per meeting | Confirm per locality | documents | 3 |
+| Virginia Department of Elections | Results, turnout, registration by precinct | Per election | Download | metrics | 3 |
+| Virginia Legislative Information System | Bills and votes by NoVA legislators | Daily in session | Confirm | documents | 3 |
+| County budgets | Spending by department | Yearly | Download / PDF | metrics | 3 |
+| County press releases | Official announcements | Daily | RSS | events | 3 |
+| VPAP | Campaign finance | Varies | Link only, check terms | (links) | 3 |
+
+### Utilities and infrastructure
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| FCC National Broadband Map | Internet providers and speeds by location | Twice a year | Download | metrics | 3 |
+| EIA | Power plants, substations | Yearly | Free key | places | 3 |
+| Data centers | Existing and proposed sites | Per meeting | No official list; built from zoning cases | places | 3 |
+| Water utility reports (Fairfax Water, Loudoun Water) | Drinking water quality | Yearly | PDF | documents | 3 |
+
+### Parks and culture
+
+| Source | Gives | Updates | Access | Shape | Tier |
+|---|---|---|---|---|---|
+| County parks and trails layers | Parks, trails, facilities | Rare | County ArcGIS hubs | places | 2 |
+| National Park Service API | Great Falls, Manassas Battlefield, Wolf Trap: alerts, closures | Daily | Free key | places, events | 2 |
+| County library systems | Branch locations, hours | Rare | County ArcGIS hubs | places | 2 |
+| Virginia Department of Historic Resources | Historic sites and markers | Rare | Download | places | 3 |
+
+### Local news
+
+Link only, never copied: ARLnow, FFXnow, ALXnow, Loudoun Now, InsideNoVa, Prince William Times, county newsrooms. Shown as headlines with a link, if each site's terms allow.
+
+### Not used, on purpose
+
+| Source | Why not |
+|---|---|
+| GreatSchools, Niche | Proprietary ratings |
+| MLS listings | Licensed data |
+| Dominion outage map | No public feed; scraping not permitted |
+| Waze, Google traffic | Partner-only or paid |
+| Nextdoor, Citizen, social media | Unverified, terms forbid reuse |
+| Court records by name, mugshots, offender registries | Public, but about individuals |
+| Property owner names | Public in assessments, but dropped before storage |
+
+### Check before building (one entry per source)
+
+- Sample file saved to `tests/fixtures/`
+- Fields and units
+- How often it really updates
+- Terms of use and required attribution
+- Smallest area it can be shown at without identifying people
