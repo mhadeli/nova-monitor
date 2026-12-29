@@ -7,7 +7,7 @@ from pathlib import Path
 from psycopg import sql
 
 from pipelines.records import ROOT, SOURCES
-from pipelines.runner import AREAS_FILE, connect
+from pipelines.runner import AREAS_FILE, connect, last_updates
 
 
 def publish(source: str) -> int:
@@ -29,13 +29,7 @@ def publish(source: str) -> int:
                 """
             ).format(sql.Identifier(config.model))
         ).fetchone()[0]
-        updated = dict(
-            conn.execute(
-                "select source, max(finished_at) from raw.runs "
-                "where source = any(%s) and ok group by source",
-                [list(sharing)],
-            ).fetchall()
-        )
+        updated = {key: at for key, at in last_updates(conn).items() if key in sharing}
     write(
         f"live/{config.layer}.geojson",
         {

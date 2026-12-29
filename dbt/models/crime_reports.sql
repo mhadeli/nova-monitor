@@ -1,5 +1,5 @@
 -- Crime reports by ZIP code over each department's last 7 complete days.
--- Published as one point per ZIP, never where something happened.
+-- Published as one point per ZIP code or town, never where something happened.
 {% set departments = {
     'fairfax_police': '51059',
     'loudoun_sheriff': '51107',

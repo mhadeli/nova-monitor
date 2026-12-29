@@ -1,25 +1,14 @@
 <script lang="ts">
-	import { layers as basemap, namedFlavor } from '@protomaps/basemaps';
 	import type { Geometry } from 'geojson';
 	import * as maplibre from 'maplibre-gl';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 	import { Protocol } from 'pmtiles';
-	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
 	import Details from './Details.svelte';
-	import {
-		dots,
-		find,
-		groupRadius,
-		MEASURES,
-		SEVERITY,
-		type Key,
-		type Layers,
-		type Measure
-	} from './layers.ts';
+	import { find, type Key } from './layers.ts';
+	import { AREAS, CLICKABLE, mapStyle, POINTS, type MapContent } from './mapStyle.ts';
 
-	type Expression = maplibre.ExpressionSpecification;
 	type Selection = { key: Key; id: string };
 
 	let {
@@ -28,28 +17,12 @@
 		measure,
 		now,
 		chosen = $bindable()
-	}: {
-		/** the layers to draw */
-		layers: Layers;
-		/** draw live rain over the map */
-		radar: boolean;
-		measure: Measure;
-		now: Date;
+	}: MapContent & {
 		/** set by the panels to show one item */
 		chosen: Selection | null;
 	} = $props();
 
 	const REGION: maplibre.LngLatBoundsLike = [-77.97, 38.5, -77.03, 39.33];
-	// shortcut: map label fonts and icons load from Protomaps' site, copy them to our storage when we deploy
-	const ASSETS = 'https://protomaps.github.io/basemaps-assets';
-	// Straight from the National Weather Service, because a copy would always be behind.
-	const RADAR =
-		'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&version=1.3.0' +
-		'&request=GetMap&layers=conus_bref_qcd&styles=&format=image/png&transparent=true' +
-		'&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}';
-	const EMPTY = { type: 'FeatureCollection' as const, features: [] };
-	/** What a click can hit, from the top down. */
-	const CLICKABLE: Key[] = ['streams', 'crime', 'weather', 'homes'];
 
 	let container: HTMLDivElement;
 	let content: HTMLDivElement;
@@ -64,10 +37,9 @@
 	const item = $derived(hit && find(layers, hit.key, hit.id));
 	/** News is drawn only while it is open: most stories cover a whole county or more. */
 	const story = $derived(
-		item?.key === 'news' || item?.key === 'official'
-			? { type: 'Feature' as const, geometry: item.geometry, properties: {} }
-			: EMPTY
+		item?.key === 'news' || item?.key === 'official' ? item.geometry : undefined
 	);
+	const style = () => mapStyle({ layers, radar, measure, now }, hit?.id, story, token);
 
 	onMount(() => {
 		maplibre.setWorkerUrl(workerUrl);
@@ -156,8 +128,8 @@
 			[x + 5, y + 5]
 		];
 		const found = [
-			...map.queryRenderedFeatures(near, { layers: ['streams', 'crime'] }),
-			...map.queryRenderedFeatures([x, y], { layers: ['weather', 'homes'] })
+			...map.queryRenderedFeatures(near, { layers: POINTS }),
+			...map.queryRenderedFeatures([x, y], { layers: AREAS })
 		];
 		const unique = new Map(found.map((f) => [f.properties.id, { key: f.layer.id as Key, id: f.properties.id }]));
 		return [...unique.values()].sort((a, b) => CLICKABLE.indexOf(a.key) - CLICKABLE.indexOf(b.key));
@@ -192,170 +164,6 @@
 		// read through a real property, because light-dark() is only resolved there
 		container.style.color = `var(--${name})`;
 		return getComputedStyle(container).color;
-	}
-
-	function style(): maplibre.StyleSpecification {
-		// the theme's own names are too faint once a layer is under them
-		const flavor = { ...namedFlavor('dark'), city_label: '#d3d8da', subplace_label: '#a3acb0' };
-		const base = basemap('basemap', flavor, { lang: 'en' }).filter(
-			({ id }) => id !== 'pois'
-		);
-		const roads = base.findIndex(({ id }) => id.startsWith('roads_tunnels'));
-		const labels = base.findIndex(({ type }) => type === 'symbol');
-
-		const severity: Expression = [
-			'match',
-			['get', 'severity'],
-			...Object.entries(SEVERITY).flatMap(([name, color]) => [name, token(color)]),
-			token('notice')
-		] as unknown as Expression;
-		const [lowest, ...steps] = MEASURES[measure].steps;
-		const value: Expression = [
-			'step',
-			['get', measure],
-			token(lowest.color),
-			...steps.flatMap(({ from, color }) => [from, token(color)])
-		] as unknown as Expression;
-		// a crime group and the glow behind it grow together
-		const grow = (size: number | Expression): Expression => [
-			'interpolate',
-			['linear'],
-			['zoom'],
-			8,
-			['*', 0.55, size],
-			10,
-			['*', 0.85, size],
-			13,
-			['*', 1.6, size]
-		];
-		const isOpen = (yes: number, no: number | Expression): Expression => [
-			'case',
-			['==', ['get', 'id'], hit?.id ?? ''],
-			yes,
-			no
-		];
-
-		return {
-			version: 8,
-			glyphs: `${ASSETS}/fonts/{fontstack}/{range}.pbf`,
-			sprite: `${ASSETS}/sprites/v4/dark`,
-			sources: {
-				basemap: {
-					type: 'vector',
-					url: `pmtiles://${location.origin}${resolve('/')}data/basemap.pmtiles`,
-					attribution:
-						'<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'
-				},
-				radar: {
-					type: 'raster',
-					// a new address every 5 minutes, so the picture is fetched again
-					tiles: [`${RADAR}&_=${Math.floor(now.getTime() / 300_000)}`],
-					tileSize: 256,
-					maxzoom: 9,
-					attribution: 'Radar: <a href="https://radar.weather.gov">National Weather Service</a>'
-				},
-				areas: { type: 'geojson', data: `${resolve('/')}data/areas.geojson` },
-				dots: { type: 'geojson', data: layers.crime ? dots(layers.crime) : EMPTY },
-				story: { type: 'geojson', data: story },
-				...Object.fromEntries(
-					CLICKABLE.map((key) => [key, { type: 'geojson', data: layers[key] ?? EMPTY }])
-				)
-			},
-			layers: [
-				...base.slice(0, roads),
-				{
-					id: 'homes',
-					type: 'fill',
-					source: 'homes',
-					paint: {
-						'fill-color': value,
-						'fill-opacity': isOpen(0.85, 0.4), // light enough to read the place names
-						'fill-outline-color': token('paper')
-					}
-				},
-				...base.slice(roads, labels),
-				{
-					id: 'areas',
-					type: 'line',
-					source: 'areas',
-					paint: { 'line-color': token('ink'), 'line-width': 1.5, 'line-opacity': 0.55 }
-				},
-				{
-					id: 'radar',
-					type: 'raster',
-					source: 'radar',
-					layout: { visibility: radar ? 'visible' : 'none' },
-					paint: { 'raster-opacity': 0.6 }
-				},
-				{
-					id: 'weather',
-					type: 'fill',
-					source: 'weather',
-					paint: { 'fill-color': severity, 'fill-opacity': isOpen(0.4, 0.2) }
-				},
-				{
-					id: 'weather-outline',
-					type: 'line',
-					source: 'weather',
-					paint: { 'line-color': severity, 'line-width': isOpen(4, 2) }
-				},
-				{
-					id: 'story',
-					type: 'fill',
-					source: 'story',
-					paint: { 'fill-color': token('accent'), 'fill-opacity': 0.25 }
-				},
-				{
-					id: 'story-outline',
-					type: 'line',
-					source: 'story',
-					paint: { 'line-color': token('accent'), 'line-width': 4 }
-				},
-				...base.slice(labels),
-				{
-					id: 'crime',
-					type: 'circle',
-					source: 'crime',
-					paint: {
-						'circle-radius': grow([
-							'interpolate',
-							['linear'],
-							['sqrt', ['get', 'reports']],
-							0,
-							14,
-							10,
-							14 + groupRadius(100)
-						]),
-						'circle-color': token('ink'),
-						'circle-blur': 0.8,
-						'circle-opacity': isOpen(0.7, 0.3)
-					}
-				},
-				{
-					id: 'dots',
-					type: 'symbol',
-					source: 'dots',
-					layout: {
-						'icon-image': ['get', 'color'],
-						'icon-offset': ['get', 'offset'],
-						'icon-size': grow(1),
-						'icon-allow-overlap': true,
-						'icon-ignore-placement': true
-					}
-				},
-				{
-					id: 'streams',
-					type: 'circle',
-					source: 'streams',
-					paint: {
-						'circle-radius': isOpen(8, 5),
-						'circle-color': token('paper'),
-						'circle-stroke-color': token('stream'),
-						'circle-stroke-width': 3
-					}
-				}
-			]
-		};
 	}
 </script>
 

@@ -9,31 +9,31 @@ from collections import Counter
 
 import httpx
 
+from pipelines import crime
 from pipelines.records import Metric
 
 URL = "https://www.fairfaxcounty.gov/apps/pfsu/api/file/crimereportsfromsp"
 
 # FBI offense codes, by their first characters. Codes that start with 90 (warrants, trespassing)
 # and rows without a code (welfare checks, lost property) are not counted as crimes.
-CATEGORIES = {
-    "23": "Theft",
-    "240": "Vehicle theft",
-    "220": "Burglary",
-    "120": "Robbery",
-    "13": "Assault and threats",
-    "290": "Vandalism",
-    "250": "Fraud and forgery",
-    "26": "Fraud and forgery",
-    "270": "Fraud and forgery",
-    "35": "Drugs",
-    "520": "Weapons",
-}
+CATEGORY = crime.by_offense(
+    {
+        "Theft": ["23"],
+        "Vehicle theft": ["240"],
+        "Burglary": ["220"],
+        "Robbery": ["120"],
+        "Assault and threats": ["13"],
+        "Vandalism": ["290"],
+        "Fraud and forgery": ["250", "26", "270"],
+        "Drugs": ["35"],
+        "Weapons": ["520"],
+    }
+)
 
 
 def fetch(client: httpx.Client) -> str:
     response = client.get(URL, timeout=120)  # it can take a minute to build the file
-    response.raise_for_status()
-    return response.content.decode("utf-8-sig")
+    return response.raise_for_status().content.decode("utf-8-sig")
 
 
 def parse(raw: str) -> list[Metric]:
@@ -49,11 +49,8 @@ def parse(raw: str) -> list[Metric]:
         and (code := re.search(r"\((\d\d\w)\)$", row[2]))
         and not code[1].startswith("90")
     )
-    return [
-        Metric(metric=name, zip=zip_code, period=day, value=count)
-        for (name, zip_code, day), count in counts.items()
-    ]
+    return crime.metrics(counts)
 
 
 def category(code: str) -> str:
-    return CATEGORIES.get(code) or CATEGORIES.get(code[:2]) or "Other"
+    return CATEGORY.get(code) or CATEGORY.get(code[:2]) or "Other"

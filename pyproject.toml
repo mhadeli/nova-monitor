@@ -1,7 +1,7 @@
 [project]
 name = "nova-monitor"
 version = "0.1.0"
-description = "Live map and daily brief for Northern Virginia, built from public data"
+description = "A dashboard of Northern Virginia, built from public data"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

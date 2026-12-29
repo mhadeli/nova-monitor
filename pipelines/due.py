@@ -3,18 +3,14 @@
 from datetime import UTC, datetime, timedelta
 
 from pipelines.records import SOURCES
-from pipelines.runner import connect
+from pipelines.runner import connect, last_updates
 
 EARLY = timedelta(minutes=30)  # runs never start exactly on time
 
 
 def due(now: datetime) -> list[str]:
     with connect() as conn:
-        updated = dict(
-            conn.execute(
-                "select source, max(finished_at) from raw.runs where ok group by source"
-            ).fetchall()
-        )
+        updated = last_updates(conn)
     return [
         source
         for source, config in SOURCES.items()

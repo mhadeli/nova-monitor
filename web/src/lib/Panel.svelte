@@ -1,18 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import {
-		age,
-		crimeColor,
-		points,
-		row,
-		sorted,
-		summary,
-		totals,
-		type Key,
-		type Layer,
-		type Measure,
-		type Row
-	} from './layers.ts';
+	import { crimeColor, totals } from './crime.ts';
+	import { age, points, row, sorted, summary, type Row } from './describe.ts';
+	import type { Key, Layer, Measure } from './layers.ts';
 
 	let {
 		key,
@@ -66,7 +56,7 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class="body" tabindex="0" role="group" aria-labelledby="{key}-title">
 		{#if layer && status}
-			<p class="summary">{summary(key, layer, status.stale, measure)}</p>
+			<p class="soft">{summary(key, layer, status.stale, measure)}</p>
 			{@render children?.()}
 			{#if bars.length}
 				<ul class="bars">
@@ -102,16 +92,16 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="source">
+			<p class="source soft">
 				Source:
 				{#each Object.values(layer.sources) as { name, url }, i (url)}
 					{i ? ' · ' : ''}<a href={url}>{name}</a>
 				{/each}
 			</p>
 		{:else if failed}
-			<p class="summary">Couldn't load this. Trying again every 5 minutes.</p>
+			<p class="soft">Couldn't load this. Trying again every 5 minutes.</p>
 		{:else}
-			<p class="summary">Loading…</p>
+			<p class="soft">Loading…</p>
 		{/if}
 	</div>
 </section>
@@ -148,23 +138,8 @@
 		font-size: var(--text-tiny);
 	}
 
-	.status::before {
-		content: '';
-		display: inline-block;
-		width: 7px;
-		height: 7px;
-		margin-right: 6px;
-		border-radius: 50%;
-		background: var(--fresh);
-	}
-
 	.stale {
 		color: var(--ink);
-		font-weight: 600;
-	}
-
-	.stale::before {
-		background: var(--watch);
 	}
 
 	.body {
@@ -178,8 +153,6 @@
 		outline-offset: -2px;
 	}
 
-	.summary,
-	.source,
 	small {
 		color: var(--ink-soft);
 	}
@@ -251,14 +224,6 @@
 
 	.open:hover {
 		color: var(--ink);
-	}
-
-	.dot {
-		flex: none;
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		background: var(--color);
 	}
 
 	.name {

@@ -235,21 +235,26 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 nova-monitor/
 ├── pipelines/
 │   ├── connectors/     # one file per source: fetch + parse
-│   ├── definitions.py  # Dagster jobs and schedules
-│   ├── runner.py       # validate, upsert, log
+│   ├── sources.yaml    # the registry
+│   ├── records.py      # what connectors return
+│   ├── crime.py        # what the police connectors share
+│   ├── runner.py       # fetch, check, store, log
 │   ├── publisher.py    # database -> files
-│   └── sources.yaml    # the registry
+│   ├── definitions.py  # Dagster jobs and schedules
+│   └── due.py          # what the hourly run should fetch
 ├── sql/                # tables
 ├── dbt/                # views and data tests
 ├── data/               # county and city boundaries
 ├── brief/              # (week 5) change detection, template, prompt, number check
 ├── eval/               # (week 5) labeled test cases for the brief
 ├── web/                # SvelteKit site
-│   └── src/tokens.css  # all design tokens
+│   ├── src/lib/        # layers, map, panels, pop-ups
+│   ├── src/tokens.css  # all design tokens
+│   └── e2e/            # browser tests
 ├── tests/
 │   └── fixtures/       # saved samples from each source
 ├── docs/
-├── .github/workflows/  # CI
+├── .github/workflows/  # CI, and the hourly update
 ├── docker-compose.yml
 └── README.md
 ```
@@ -271,7 +276,8 @@ nova-monitor/
 - [x] Add weather alerts and stream levels
 - [x] Set up CI
 - [x] Build the basemap and the map screen with "last updated" labels
-- [ ] Deploy to the real domain
+- [x] Deploy with hourly updates (GitHub Pages)
+- [ ] Move to its own domain
 
 **Done when:** the public map updates without manual work
 

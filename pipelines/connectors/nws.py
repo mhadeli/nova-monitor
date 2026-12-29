@@ -8,9 +8,7 @@ URL = "https://api.weather.gov/alerts/active"
 
 
 def fetch(client: httpx.Client) -> dict:
-    response = client.get(URL, params={"area": "VA", "status": "actual"})
-    response.raise_for_status()
-    return response.json()
+    return client.get(URL, params={"area": "VA", "status": "actual"}).raise_for_status().json()
 
 
 def parse(raw: dict) -> list[Event]:
