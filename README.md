@@ -45,13 +45,13 @@ If a step fails, nothing is published: the last good file stays up and the site 
 
 | Part | Tools |
 |---|---|
-| Pipeline | Python 3.12, [Dagster](https://dagster.io) for jobs, retries and schedules, httpx, pydantic, pypdf |
-| Database | PostgreSQL 17 with PostGIS, in Docker |
-| Transformations and data tests | [dbt](https://www.getdbt.com) |
-| Site | [SvelteKit](https://svelte.dev) 3 (Svelte 5, static build), TypeScript, Vite |
-| Map | [MapLibre GL](https://maplibre.org), with a [Protomaps](https://protomaps.com) base map in one file |
-| Tests | pytest, Node's test runner, Playwright, ruff, svelte-check |
-| Automation and hosting | GitHub Actions and GitHub Pages: no server, no keys |
+| Pipeline | <img src="https://cdn.simpleicons.org/python" width="16" height="16" alt=""> Python 3.12, [Dagster](https://dagster.io) for jobs, retries and schedules, httpx, pydantic, pypdf |
+| Database | <img src="https://cdn.simpleicons.org/postgresql" width="16" height="16" alt=""> PostgreSQL 17 with PostGIS, in Docker |
+| Transformations and data tests | <img src="https://github.com/dbt-labs.png?size=48" width="16" height="16" alt=""> [dbt](https://www.getdbt.com) |
+| Site | <img src="https://cdn.simpleicons.org/svelte" width="16" height="16" alt=""> [SvelteKit](https://svelte.dev) 3 (Svelte 5, static build), TypeScript, Vite |
+| Map | <img src="https://cdn.simpleicons.org/maplibre" width="16" height="16" alt=""> [MapLibre GL](https://maplibre.org), with a [Protomaps](https://protomaps.com) base map in one file |
+| Tests | <img src="https://cdn.simpleicons.org/pytest" width="16" height="16" alt=""> pytest, Node's test runner, Playwright, ruff, svelte-check |
+| Automation and hosting | <img src="https://cdn.simpleicons.org/githubactions" width="16" height="16" alt=""> GitHub Actions and GitHub Pages: no server, no keys |
 
 ## Project layout
 
