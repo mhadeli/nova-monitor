@@ -3,51 +3,52 @@
 The county's public crime map gives a point for each report. Only the counts leave this module.
 """
 
-import json
 from collections import Counter
 from datetime import datetime
 from itertools import pairwise
-from zoneinfo import ZoneInfo
 
 import httpx
 
+from pipelines import crime
 from pipelines.records import Metric
-from pipelines.runner import ZIPS_FILE
 
 URL = (
     "https://services2.arcgis.com/0Q7l03Ls62VG0fy4/arcgis/rest/services"
     "/Public_Crime_Reports/FeatureServer/0/query"
 )
 # FBI offense names under the same headings as Fairfax's codes. Any other name counts as "Other".
-CATEGORIES = {
-    "ALL OTHER LARCENY": "Theft",
-    "POCKET-PICKING": "Theft",
-    "PURSE-SNATCHING": "Theft",
-    "SHOPLIFTING": "Theft",
-    "THEFT FROM BUILDING": "Theft",
-    "THEFT FROM COIN-OPERATED MACHINE OR DEVICE": "Theft",
-    "THEFT FROM MOTOR VEHICLE": "Theft",
-    "THEFT OF MOTOR VEHICLE PARTS OR ACCESSORIES": "Theft",
-    "MOTOR VEHICLE THEFT": "Vehicle theft",
-    "BURGLARY": "Burglary",
-    "ROBBERY": "Robbery",
-    "AGGRAVATED ASSAULT": "Assault and threats",
-    "INTIMIDATION": "Assault and threats",
-    "SIMPLE ASSAULT": "Assault and threats",
-    "DESTRUCTION/DAMAGE/VANDALISM OF PROPERTY": "Vandalism",
-    "COUNTERFEITING/FORGERY": "Fraud and forgery",
-    "CREDIT CARD/ATM FRAUD": "Fraud and forgery",
-    "EMBEZZLEMENT": "Fraud and forgery",
-    "FALSE PRETENSES/SWINDLE/CONFIDENCE GAME": "Fraud and forgery",
-    "HACKING/COMPUTER INVASION": "Fraud and forgery",
-    "IDENTITY THEFT": "Fraud and forgery",
-    "IMPERSONATION": "Fraud and forgery",
-    "WELFARE FRAUD": "Fraud and forgery",
-    "WIRE FRAUD": "Fraud and forgery",
-    "DRUG EQUIPMENT VIOLATION": "Drugs",
-    "DRUG/NARCOTIC VIOLATION": "Drugs",
-    "WEAPON LAW VIOLATION": "Weapons",
-}
+CATEGORY = crime.by_offense(
+    {
+        "Theft": [
+            "ALL OTHER LARCENY",
+            "POCKET-PICKING",
+            "PURSE-SNATCHING",
+            "SHOPLIFTING",
+            "THEFT FROM BUILDING",
+            "THEFT FROM COIN-OPERATED MACHINE OR DEVICE",
+            "THEFT FROM MOTOR VEHICLE",
+            "THEFT OF MOTOR VEHICLE PARTS OR ACCESSORIES",
+        ],
+        "Vehicle theft": ["MOTOR VEHICLE THEFT"],
+        "Burglary": ["BURGLARY"],
+        "Robbery": ["ROBBERY"],
+        "Assault and threats": ["AGGRAVATED ASSAULT", "INTIMIDATION", "SIMPLE ASSAULT"],
+        "Vandalism": ["DESTRUCTION/DAMAGE/VANDALISM OF PROPERTY"],
+        "Fraud and forgery": [
+            "COUNTERFEITING/FORGERY",
+            "CREDIT CARD/ATM FRAUD",
+            "EMBEZZLEMENT",
+            "FALSE PRETENSES/SWINDLE/CONFIDENCE GAME",
+            "HACKING/COMPUTER INVASION",
+            "IDENTITY THEFT",
+            "IMPERSONATION",
+            "WELFARE FRAUD",
+            "WIRE FRAUD",
+        ],
+        "Drugs": ["DRUG EQUIPMENT VIOLATION", "DRUG/NARCOTIC VIOLATION"],
+        "Weapons": ["WEAPON LAW VIOLATION"],
+    }
+)
 # The offenses whose codes start with 90, which Fairfax's counts leave out too.
 MINOR = {
     "ALL OTHER OFFENSES",
@@ -72,8 +73,7 @@ def fetch(client: httpx.Client) -> dict:
             "f": "json",
         },
     )
-    response.raise_for_status()
-    result = response.json()
+    result = response.raise_for_status().json()
     if "features" not in result or result.get("exceededTransferLimit"):
         raise ValueError(f"no reports, or not all of them: {result.get('error')}")
     return result
@@ -82,27 +82,19 @@ def fetch(client: httpx.Client) -> dict:
 def parse(raw: dict) -> list[Metric]:
     # The layer repeats most rows, so each offense in a case counts once.
     reports = {(r["attributes"]["CaseNo"], r["attributes"]["IBRCode"]): r for r in raw["features"]}
-    counts = Counter(
-        (
-            CATEGORIES.get(offense, "Other"),
-            zip_at(report["geometry"]["x"], report["geometry"]["y"]),
-            datetime.fromtimestamp(
-                report["attributes"]["OccurredOn"] / 1000, ZoneInfo("America/New_York")
-            ).date(),
-        )
-        for (_, offense), report in reports.items()
-        if offense not in MINOR
-    )
-    return [
-        Metric(metric=name, zip=zip_code, period=day, value=count)
-        for (name, zip_code, day), count in counts.items()
-        if zip_code
-    ]
+    counts = Counter()
+    for (_, offense), report in reports.items():
+        zip_code = zip_at(report["geometry"]["x"], report["geometry"]["y"])
+        if zip_code and offense not in MINOR:
+            seconds = report["attributes"]["OccurredOn"] / 1000
+            day = datetime.fromtimestamp(seconds, crime.VIRGINIA_TIME).date()
+            counts[CATEGORY.get(offense, "Other"), zip_code, day] += 1
+    return crime.metrics(counts)
 
 
 def zip_edges() -> dict[str, list]:
     edges = {}
-    for feature in json.loads(ZIPS_FILE.read_text())["features"]:
+    for feature in crime.zip_codes():
         shape = feature["geometry"]["coordinates"]
         polygons = shape if feature["geometry"]["type"] == "MultiPolygon" else [shape]
         edges[feature["properties"]["GEOID"]] = [

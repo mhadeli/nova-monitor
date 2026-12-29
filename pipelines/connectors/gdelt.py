@@ -68,8 +68,9 @@ def fetch(client: httpx.Client) -> dict:
             "sort": "datedesc",
         },
     )
-    response.raise_for_status()
-    if not response.text.startswith("{"):  # it reports its rate limit as plain text
+    if not response.raise_for_status().text.startswith(
+        "{"
+    ):  # it reports its rate limit as plain text
         raise ValueError(response.text[:200])
     return response.json()
 

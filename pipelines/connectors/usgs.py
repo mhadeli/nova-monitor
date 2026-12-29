@@ -22,8 +22,7 @@ def fetch(client: httpx.Client) -> dict:
             params={"f": "json", "limit": LIMIT, **params},
             headers=headers,
         )
-        response.raise_for_status()
-        features = response.json()["features"]
+        features = response.raise_for_status().json()["features"]
         if len(features) == LIMIT:
             raise ValueError(f"{collection} hit the {LIMIT} row limit, so results are cut off")
         return features

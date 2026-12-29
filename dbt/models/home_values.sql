@@ -11,21 +11,25 @@ with months as (
     where source = 'zillow'
 ),
 
+compared as (
+    select
+        *,
+        period = latest as is_latest,
+        date_trunc('month', period) = date_trunc('month', latest - interval '1 year') as is_year_ago
+    from months
+),
+
 by_zip as (
     select
         zip,
         max(latest) filter (where metric = 'home_value') as month,
-        max(value) filter (where metric = 'home_value' and period = latest) as home_value,
-        max(value) filter (
-            where metric = 'home_value' and to_char(period, 'YYYY-MM') = to_char(latest - interval '1 year', 'YYYY-MM')
-        ) as home_value_last_year,
+        max(value) filter (where metric = 'home_value' and is_latest) as home_value,
+        max(value) filter (where metric = 'home_value' and is_year_ago) as home_value_last_year,
         jsonb_agg(round(value) order by period) filter (where metric = 'home_value') as trend,
-        jsonb_agg(round(value) order by period) filter (where metric = 'rent') as rent_trend,
-        max(value) filter (where metric = 'rent' and period = latest) as rent,
-        max(value) filter (
-            where metric = 'rent' and to_char(period, 'YYYY-MM') = to_char(latest - interval '1 year', 'YYYY-MM')
-        ) as rent_last_year
-    from months
+        max(value) filter (where metric = 'rent' and is_latest) as rent,
+        max(value) filter (where metric = 'rent' and is_year_ago) as rent_last_year,
+        jsonb_agg(round(value) order by period) filter (where metric = 'rent') as rent_trend
+    from compared
     group by zip
 )
 

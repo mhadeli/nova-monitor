@@ -1,4 +1,4 @@
-"""Fetch one source and store it. Everything the connectors share lives here."""
+"""Fetch one source and store it: the database work that all connectors share."""
 
 import json
 import os
@@ -71,6 +71,12 @@ def log_run(conn, source, started_at, row_count=None, error=None) -> None:
     )
 
 
+def last_updates(conn: psycopg.Connection) -> dict[str, datetime]:
+    """When each source last succeeded."""
+    query = "select source, max(finished_at) from raw.runs where ok group by source"
+    return dict(conn.execute(query).fetchall())
+
+
 def store(
     conn: psycopg.Connection, source: str, records: list[Record], fetched_at: datetime
 ) -> None:
@@ -82,49 +88,11 @@ def store(
         ]
 
     with conn.cursor() as cur:
-        if "events" in SOURCES[source].tables:
+        if "events" in SOURCES[source].tables:  # even with no events: all of them may be over
             store_events(cur, source, rows(Event), fetched_at)
-        # Anything too far from Northern Virginia is dropped by the join to areas.
-        cur.executemany(
-            """
-            insert into raw.places (id, source, source_url, kind, name, geom, area_id, fetched_at)
-            select %(id)s, %(source)s, %(source_url)s, %(kind)s, %(name)s, p.geom, a.area_id,
-                   %(fetched_at)s
-            from (select st_setsrid(st_point(%(lon)s, %(lat)s), 4326) as geom) p
-            join raw.areas a on st_dwithin(a.geom::geography, p.geom::geography, %(near)s)
-            order by st_distance(a.geom::geography, p.geom::geography)
-            limit 1
-            on conflict (id) do update set
-                source_url = excluded.source_url, name = excluded.name, geom = excluded.geom,
-                area_id = excluded.area_id, fetched_at = excluded.fetched_at
-            """,
-            [{**row, "near": NEAR_METERS} for row in rows(Place)],
-        )
-        cur.executemany(
-            """
-            insert into raw.readings (place_id, metric, observed_at, value, unit, fetched_at)
-            select id, %(metric)s, %(observed_at)s, %(value)s, %(unit)s, %(fetched_at)s
-            from raw.places where id = %(place_id)s
-            on conflict (place_id, metric, observed_at) do update set
-                value = excluded.value, unit = excluded.unit, fetched_at = excluded.fetched_at
-            """,
-            rows(Reading),
-        )
-        metrics = rows(Metric)
-        # Replace everything the fetch covers, so a report the source has withdrawn goes away.
-        if periods := [row["period"] for row in metrics]:
-            cur.execute(
-                "delete from raw.metrics where source = %s and period between %s and %s",
-                [source, min(periods), max(periods)],
-            )
-        cur.executemany(
-            """
-            insert into raw.metrics (source, metric, zip, period, value, fetched_at)
-            select %(source)s, %(metric)s, zip, %(period)s, %(value)s, %(fetched_at)s
-            from raw.zips where zip = %(zip)s
-            """,
-            metrics,
-        )
+        store_places(cur, rows(Place))
+        store_readings(cur, rows(Reading))
+        store_metrics(cur, source, rows(Metric))
 
 
 def store_events(cur: psycopg.Cursor, source: str, events: list[dict], now: datetime) -> None:
@@ -152,6 +120,55 @@ def store_events(cur: psycopg.Cursor, source: str, events: list[dict], now: date
         "update raw.events set ended_at = %s "
         "where source = %s and ended_at is null and id != all(%s)",
         [now, source, [e["id"] for e in events]],
+    )
+
+
+def store_places(cur: psycopg.Cursor, places: list[dict]) -> None:
+    # Anything too far from Northern Virginia is dropped by the join to areas.
+    cur.executemany(
+        """
+        insert into raw.places (id, source, source_url, kind, name, geom, area_id, fetched_at)
+        select %(id)s, %(source)s, %(source_url)s, %(kind)s, %(name)s, p.geom, a.area_id,
+               %(fetched_at)s
+        from (select st_setsrid(st_point(%(lon)s, %(lat)s), 4326) as geom) p
+        join raw.areas a on st_dwithin(a.geom::geography, p.geom::geography, %(near)s)
+        order by st_distance(a.geom::geography, p.geom::geography)
+        limit 1
+        on conflict (id) do update set
+            source_url = excluded.source_url, name = excluded.name, geom = excluded.geom,
+            area_id = excluded.area_id, fetched_at = excluded.fetched_at
+        """,
+        [{**place, "near": NEAR_METERS} for place in places],
+    )
+
+
+def store_readings(cur: psycopg.Cursor, readings: list[dict]) -> None:
+    cur.executemany(
+        """
+        insert into raw.readings (place_id, metric, observed_at, value, unit, fetched_at)
+        select id, %(metric)s, %(observed_at)s, %(value)s, %(unit)s, %(fetched_at)s
+        from raw.places where id = %(place_id)s
+        on conflict (place_id, metric, observed_at) do update set
+            value = excluded.value, unit = excluded.unit, fetched_at = excluded.fetched_at
+        """,
+        readings,
+    )
+
+
+def store_metrics(cur: psycopg.Cursor, source: str, metrics: list[dict]) -> None:
+    # Replace everything the fetch covers, so a report the source has withdrawn goes away.
+    if periods := [row["period"] for row in metrics]:
+        cur.execute(
+            "delete from raw.metrics where source = %s and period between %s and %s",
+            [source, min(periods), max(periods)],
+        )
+    cur.executemany(
+        """
+        insert into raw.metrics (source, metric, zip, period, value, fetched_at)
+        select %(source)s, %(metric)s, zip, %(period)s, %(value)s, %(fetched_at)s
+        from raw.zips where zip = %(zip)s
+        """,
+        metrics,
     )
 
 

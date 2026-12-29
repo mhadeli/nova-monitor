@@ -3,7 +3,8 @@ export
 
 .PHONY: setup basemap pipeline update save load web check
 
-SOURCES = nws usgs fairfax_police prince_william_police loudoun_sheriff gdelt county_news zillow
+# every key in the registry
+SOURCES := $(shell sed -n 's/^\([a-z_]*\):$$/\1/p' pipelines/sources.yaml)
 
 setup: .env ## Install everything, start the database, load boundaries
 	uv sync
