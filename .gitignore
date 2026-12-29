@@ -1,3 +1,22 @@
 .env
 .DS_Store
 .claude/settings.local.json
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# dbt and Dagster
+dbt/target/
+dbt/logs/
+logs/
+.dagster/
+.tmp_dagster_home*
+
+# Site
+node_modules/
+web/.svelte-kit/
+web/build/
+web/static/data/
+web/test-results/
+web/playwright-report/
