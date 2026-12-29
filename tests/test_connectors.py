@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from pipelines.connectors import fairfax_police, nws, schools, usgs, zillow
+from pipelines.connectors import county_news, fairfax_police, gdelt, nws, usgs, zillow
 from pipelines.records import Place, Reading
 
 
@@ -88,19 +88,28 @@ def test_zillow_keeps_13_months_and_skips_gaps(sample):
     )
 
 
-def test_schools_match_results_and_links_by_name(sample):
-    places = {p.name: p for p in schools.parse(sample("schools"))}
-    langley = places["Langley High"]
-    assert str(langley.source_url).endswith("/schools/langley-high")
-    assert langley.details["reading"] == 97 and langley.details["reading_target"] == 83
-    assert langley.details["grades"] == "9 to 12"
-    assert "reading" not in places["Early Childhood Center"].details
-    assert "N Virginia Reg Spec Ed Pgm" not in places, "programs without results are left out"
+def test_news_keeps_known_local_outlets_only(sample):
+    raw = sample("gdelt")
+    news = gdelt.parse(raw)
+    assert {n.raw["outlet"] for n in news} <= set(gdelt.OUTLETS.values())
+    assert 0 < len(news) < len(raw["articles"])
 
 
-def test_schools_fail_when_names_stop_matching(sample):
-    raw = sample("schools")
-    for feature in raw["locations"]:
-        feature["properties"]["LEA_NAME"] = "Renamed"
-    with pytest.raises(ValueError, match="0 of 2 school results"):
-        schools.parse(raw)
+@pytest.mark.parametrize(
+    ("raw", "tidy"),
+    [
+        ("Up 1 . 5 % , says county – WTOP News", "Up 1.5%, says county"),
+        ("Permits hit 2 , 080 in 400 - page study", "Permits hit 2,080 in 400-page study"),
+        ("Storm rips down trees in DC area – NBC4 Washington", "Storm rips down trees in DC area"),
+        ("Sec . Smith  visits ( again )", "Sec. Smith visits (again)"),
+        ("Work to start Tuesday – here what to know", "Work to start Tuesday – here what to know"),
+    ],
+)
+def test_headlines_are_readable(raw, tidy):
+    assert gdelt.tidy_title(raw) == tidy
+
+
+def test_county_news_reads_both_feeds(sample):
+    news = county_news.parse(sample("county_news"))
+    assert {n.raw["outlet"] for n in news} == {"Fairfax County Police", "Loudoun County"}
+    assert all(n.title and n.observed_at.tzinfo for n in news)

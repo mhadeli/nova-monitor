@@ -63,8 +63,6 @@ create table if not exists raw.readings (
     primary key (place_id, metric, observed_at)
 );
 
-alter table raw.places add column if not exists details jsonb not null default '{}';
-
 create table if not exists raw.metrics (
     source text not null,
     metric text not null,

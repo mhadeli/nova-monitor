@@ -36,16 +36,27 @@ fairfax_police:
   stale_after_minutes: 2880  # 2 days
   min_rows: 50
 
-schools:
-  name: Virginia School Quality Profiles
-  url: https://schoolquality.virginia.gov/
-  license: Virginia Department of Education and NCES public data
-  tables: [places]
-  model: school_results
-  layer: schools
-  cron: "0 8 1 * *"
-  stale_after_minutes: 50400  # 35 days
-  min_rows: 400
+gdelt:
+  name: GDELT Project
+  url: https://www.gdeltproject.org/
+  license: Open for any use with a link to the GDELT Project. Stories belong to their publishers.
+  tables: [events]
+  model: news
+  layer: news
+  cron: "10,40 * * * *"
+  stale_after_minutes: 240  # it often turns requests away for a while
+  min_rows: 1
+
+county_news:
+  name: Fairfax County Police and Loudoun County
+  url: https://fcpdnews.org/
+  license: Official announcements, shown as headlines with a link
+  tables: [events]
+  model: official_updates
+  layer: official
+  cron: "*/30 * * * *"
+  stale_after_minutes: 120
+  min_rows: 10
 
 zillow:
   name: Zillow Research

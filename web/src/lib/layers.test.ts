@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
 	age,
-	breakdown,
 	clock,
 	current,
+	dots,
 	movement,
 	points,
+	row,
 	sorted,
 	summary,
+	totals,
 	unwrap,
+	type Item,
 	type Layer,
 	type Stream
 } from './layers.ts';
@@ -39,13 +42,14 @@ test('slow layers count hours and days', () => {
 
 test('an old, empty alert file does not claim that all is clear', () => {
 	const empty = { ...layer, features: [] };
-	assert.equal(summary('weather', empty, false), 'None in effect');
-	assert.equal(summary('weather', empty, true), 'None were in effect at the last update');
+	assert.equal(summary('weather', empty, false, 'rent'), 'None in effect');
+	assert.equal(summary('weather', empty, true, 'rent'), 'None were in effect at the last update');
 });
 
 test('plain dates do not shift by a day', () => {
 	const homes = { ...layer, features: [{ properties: { month: '2026-11-30' } }] };
-	assert.equal(summary('homes', homes as unknown as Layer<'homes'>, false), 'November 2026');
+	const text = summary('homes', homes as unknown as Layer<'homes'>, false, 'rent');
+	assert.equal(text, 'Rents, November 2026');
 });
 
 test('expired alerts are dropped even when the file is old', () => {
@@ -72,8 +76,8 @@ test('creeks say how far they moved and since when', () => {
 	assert.equal(movement(creek('a', [3]), now), '', 'one reading is not a trend');
 });
 
-test('the fastest rising creek and the most severe alert come first', () => {
-	const names = (key: 'streams' | 'weather', properties: object[]) =>
+test('the fastest rising creek, the most severe alert and the newest story come first', () => {
+	const names = (key: 'streams' | 'weather' | 'news', properties: object[]) =>
 		sorted({ features: properties.map((p) => ({ properties: p })) } as Layer, key).map(
 			({ properties: p }) => ('title' in p ? p.title : p.name)
 		);
@@ -84,16 +88,47 @@ test('the fastest rising creek and the most severe alert come first', () => {
 		{ title: 'Warning', severity: 'severe' }
 	];
 	assert.deepEqual(names('weather', alerts), ['Warning', 'Advisory']);
+	const stories = [
+		{ title: 'Old', observed_at: '2026-12-27T00:00:00Z' },
+		{ title: 'New', observed_at: '2026-12-28T00:00:00Z' }
+	];
+	assert.deepEqual(names('news', stories), ['New', 'Old']);
 });
 
-test('crime totals add up across ZIP codes, largest first', () => {
-	const by_type = [
+const crime = {
+	features: [
 		[['Theft', 2], ['Drugs', 1]],
 		[['Drugs', 4]]
-	];
-	const crime = { features: by_type.map((b) => ({ properties: { by_type: b } })) };
-	const totals = breakdown('crime', crime as unknown as Layer).map((b) => [b.label, b.count]);
-	assert.deepEqual(totals, [['Drugs', 5], ['Theft', 2]]);
+	].map((by_type) => ({ geometry: null, properties: { by_type } }))
+} as unknown as Layer<'crime'>;
+
+test('crime totals add up across ZIP codes, largest first', () => {
+	assert.deepEqual(totals(crime), [['Drugs', 5], ['Theft', 2]]);
+});
+
+test('every crime report is one dot in the color of its type, and no two overlap', () => {
+	const all = dots(crime).features.map(({ properties }) => properties!);
+	assert.deepEqual(
+		all.map(({ color }) => color),
+		['crime-1', 'crime-1', 'crime-4', 'crime-4', 'crime-4', 'crime-4', 'crime-4']
+	);
+	const group = all.slice(3).map(({ offset }) => offset);
+	for (const [i, a] of group.entries()) {
+		for (const b of group.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 4);
+	}
+});
+
+test('home lines show the value or the rent, and stories link out', () => {
+	const home = { name: '22152', home_value: 700_000, home_value_change: 1, rent: 2500, rent_change: -2 };
+	const item = { key: 'homes', properties: home } as Item;
+	assert.equal(row(item, now, 'home_value').value, '$700,000');
+	assert.deepEqual(
+		[row(item, now, 'rent').value, row(item, now, 'rent').note],
+		['$2,500', '-2.0% in a year']
+	);
+	const story = { title: 'Hi', outlet: 'WTOP', source_url: 'https://e.com/', observed_at: '2026-12-28T18:00:00Z' };
+	const line = row({ key: 'news', properties: story } as Item, now, 'rent');
+	assert.deepEqual([line.href, line.note], ['https://e.com/', 'WTOP · 2 hours ago']);
 });
 
 test('trend lines go up when values do, and stay flat when they do not', () => {

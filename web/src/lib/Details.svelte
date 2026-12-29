@@ -1,9 +1,9 @@
 <script lang="ts">
 	import {
 		clock,
+		crimeColor,
 		dollars,
 		movement,
-		schoolYear,
 		unwrap,
 		yearly,
 		type Item,
@@ -43,55 +43,18 @@
 		Measured {clock(stream.observed_at, now)} · near {stream.area_name} ·
 		<a href={stream.source_url}>{layer.source.name}</a>
 	</p>
-{:else if item.key === 'schools'}
-	{const school = $derived(item.properties)}
-	<h3>{school.name}</h3>
-	<p class="soft">
-		Grades {school.grades}
-		{#if school.students}· {school.students.toLocaleString('en-US')} students{/if}
-	</p>
-	{#if school.year}
-		<table>
-			<thead>
-				<tr>
-					<th scope="col">{schoolYear(school.year)}</th>
-					<th scope="col">School</th>
-					<th scope="col">State target</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr>
-					<th scope="row">Pass reading</th>
-					<td>{school.reading}%</td>
-					<td>{school.reading_target}%</td>
-				</tr>
-				<tr>
-					<th scope="row">Pass math</th>
-					<td>{school.math}%</td>
-					<td>{school.math_target}%</td>
-				</tr>
-				<tr>
-					<th scope="row">Miss 10% of days or more</th>
-					<td>{school.absent}%</td>
-					<td>{school.absent_target}% or less</td>
-				</tr>
-			</tbody>
-		</table>
-		<p class="soft">Compared with the state's targets. This is not its overall school rating.</p>
-	{:else}
-		<p>The state has no results for this school.</p>
-	{/if}
-	<p class="soft">{school.address}</p>
-	<p class="source">{school.division} · <a href={school.source_url}>State school profile</a></p>
 {:else if item.key === 'crime'}
 	{const crime = $derived(item.properties)}
 	<h3>{crime.name}</h3>
 	<p class="figure">{crime.reports} {crime.reports === 1 ? 'report' : 'reports'}</p>
-	<p class="soft">In 7 days, for the whole ZIP code</p>
+	<p class="soft">In 7 days, for the whole ZIP code. The dots don't show where they happened.</p>
 	<table>
 		<tbody>
 			{#each crime.by_type as [type, count] (type)}
-				<tr><th scope="row">{type}</th><td>{count}</td></tr>
+				<tr>
+					<th scope="row"><span class="dot" style:--color="var(--{crimeColor(type)})"></span>{type}</th>
+					<td>{count}</td>
+				</tr>
 			{/each}
 		</tbody>
 	</table>
@@ -100,7 +63,7 @@
 		get more reports, so this is not a measure of safety.
 	</p>
 	<p class="source"><a href={layer.source.url}>{layer.source.name}</a></p>
-{:else}
+{:else if item.key === 'homes'}
 	{const home = $derived(item.properties)}
 	<h3>{home.name}</h3>
 	<table>
@@ -180,7 +143,12 @@
 		text-align: left;
 	}
 
-	thead th {
-		color: var(--ink-soft);
+	.dot {
+		display: inline-block;
+		width: 9px;
+		height: 9px;
+		margin-right: var(--space-2);
+		border-radius: 50%;
+		background: var(--color);
 	}
 </style>

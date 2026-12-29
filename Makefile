@@ -24,7 +24,7 @@ pipeline: ## Run the schedules, with the Dagster screen at localhost:3000
 	uv run dagster dev
 
 update: ## Fetch and publish every source once
-	@failed=; for source in nws usgs fairfax_police schools zillow; do \
+	@failed=; for source in nws usgs fairfax_police gdelt county_news zillow; do \
 		uv run dagster job execute -m pipelines.definitions -j update_$$source || failed="$$failed $$source"; \
 	done; \
 	if [ -n "$$failed" ]; then echo "Failed, so their last good data stays up:$$failed"; exit 1; fi

@@ -18,13 +18,18 @@
 	--watch: light-dark(#c07a00, #e9a93a);
 	--warning: light-dark(#c22a1a, #ff7d57);
 
-	/* Schools: three colors that stay apart for color-blind readers. None means good or bad. */
-	--both: light-dark(#257de0, #338ced);
-	--one: light-dark(#00b894, #00a888);
-	--neither: light-dark(#f47230, #e76624);
-	--none: light-dark(#8a9296, #7d868a);
+	/* Crime types. No nine colors stay apart for every color-blind reader, so the name is always
+	   given too: in the legend, the panel and the pop-up. */
+	--crime-1: light-dark(#257de0, #338ced);
+	--crime-2: light-dark(#f47230, #e76624);
+	--crime-3: light-dark(#00b894, #00a888);
+	--crime-4: light-dark(#f2a600, #d28e05);
+	--crime-5: light-dark(#ee7fac, #e24d8b);
+	--crime-6: light-dark(#008a17, #0aac23);
+	--crime-7: light-dark(#6a4ce2, #9887ef);
+	--crime-8: light-dark(#ec4647, #eb6263);
+	--crime-other: light-dark(#8a9296, #a3acb0);
 
-	--crime: light-dark(#d6458a, #e24d8b);
 	--stream: light-dark(#0b6e8f, #63c3e3);
 
 	/* Home values: one hue, from low to high. Only on the map, which is always dark. */

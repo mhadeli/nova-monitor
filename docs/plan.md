@@ -9,14 +9,14 @@ One place for public information about Northern Virginia: live, sourced, and goo
 
 ## Goals
 
-- Show weather, water, transit, housing, crime and school data on one map
+- Show weather, water, transit, housing and crime on one map, next to local news
 - Give every county, city and ZIP its own page with the same data
 - Publish a short daily brief with a source for every statement
 - Show how fresh each source is, and say so when one fails
 - Make adding a new source a one-file job
 - Get 10 local residents to try it and give feedback
 
-"All public information" is the direction, not version 1. Version 1 ships six layers on a design that makes source number 30 cheap to add. The full list of candidate sources is in the [source catalog](#source-catalog).
+"All public information" is the direction, not version 1. Version 1 ships these layers on a design that makes source number 30 cheap to add. The full list of candidate sources is in the [source catalog](#source-catalog).
 
 **Not in version 1:** user accounts, mobile app, address search, live police calls, power outages, neighborhood "safety scores", a public API
 
@@ -67,9 +67,11 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
 | Crime | Fairfax County Police weekly data | Weekly | Confirm format |
-| Schools | VDOE School Quality Profiles, NCES school locations | Yearly | Download |
+| Rain radar | National Weather Service map service | 5 min | No key, loaded by the browser |
+| Local news | GDELT, an open index of headlines | 30 min | No key, often busy |
+| Police and county news | Fairfax County Police and Loudoun County feeds | 30 min | RSS |
 
-Schools are in version 1 because they are a once-a-year file load, not a live feed. Each school shows the state's own rating and the numbers behind it.
+School results were built and then dropped in December 2026: they change once a year and don't fit a live dashboard. The code is in the Git history (branch `dashboard`).
 
 ### Tier 2: after launch, through shared connectors
 
@@ -141,8 +143,8 @@ One YAML file holds for each source: name, URL, license, refresh interval, stale
 |---|---|---|
 | `areas` | Boundaries | Counties, cities, ZIPs |
 | `runs` | Every fetch attempt | Start, end, status, row count, error |
-| `events` | Things that happen | Alerts, delays, incidents, permits |
-| `places` | Things that stay put | Stream gauges, stations, schools |
+| `events` | Things that happen | Alerts, headlines, delays, incidents, permits |
+| `places` | Things that stay put | Stream gauges, stations |
 | `readings` | Numbers over time at a place | Stream levels |
 | `metrics` | Numbers over time by ZIP | Home values, crime counts |
 | `briefs` (week 5) | Published briefs and their facts | One row per day |
@@ -254,14 +256,14 @@ nova-monitor/
 ## Milestones
 
 ### Week 1: Check the data, set the look
-- [ ] Download a sample from all six version 1 sources
+- [ ] Download a sample from every version 1 source
 - [ ] Record fields, update times and terms of use
 - [ ] Replace any source that can't be automated
 - [x] Load county and city boundaries
 - [x] Load ZIP boundaries
 - [ ] Make a one-page mockup of the three screens and the token file
 
-**Done when:** six samples are saved and documented, and the mockup exists
+**Done when:** the samples are saved and documented, and the mockup exists
 
 ### Week 2: One layer, end to end, in public
 - [x] Set up Docker, PostgreSQL, Dagster, dbt and the publisher
@@ -273,16 +275,17 @@ nova-monitor/
 **Done when:** the public map updates without manual work
 
 ### Week 3: Complete the layers
-- [x] Add housing, crime and schools
+- [x] Add housing and crime
+- [x] Add local news and county news
+- [x] Rain radar over the map, crime colored by type, home values or rents
 - [ ] Add Metro (needs a WMATA key)
 - [x] Layer list with checkboxes, legends and pop-ups
 - [x] Dashboard: status bar, map and a panel per source
-- [ ] Add the state's overall school rating (needs a yearly manual download)
 - [ ] Add checks for missing, stale and duplicate data
 - [ ] Build the Sources screen
 - [ ] Break one source on purpose and confirm the stale label appears
 
-**Done when:** all six layers are loaded and the live ones run for 3 days in a row
+**Done when:** all layers are loaded and the live ones run for 3 days in a row
 
 ### Week 4: Place pages and "is this unusual?"
 - [ ] Build the place page for every county, city and ZIP
@@ -340,7 +343,7 @@ nova-monitor/
 - Don't compare crime across counties without explaining differences
 - Don't invent a school score or ranking; show the state's rating and the numbers behind it
 - Don't publish property owner names, even though assessments include them
-- Don't publish names or exact addresses from police data
+- Don't publish names or exact addresses from police data; crime dots sit in the middle of their ZIP code
 - Don't store addresses that visitors search for
 - Link to news stories instead of copying them
 - Point people to official alerts for emergencies
@@ -409,8 +412,8 @@ Every public source worth considering, grouped by topic. This is the backlog, no
 
 | Source | Gives | Updates | Access | Shape | Tier |
 |---|---|---|---|---|---|
-| VDOE School Quality Profiles | State performance rating, accreditation, test pass rates, absenteeism, graduation | Yearly | Download | metrics | 1 |
-| NCES (Common Core of Data, EDGE) | School locations, enrollment, grades served | Yearly | Download | places | 1 |
+| VDOE School Quality Profiles | State performance rating, accreditation, test pass rates, absenteeism, graduation | Yearly | Download | metrics | 3 |
+| NCES (Common Core of Data, EDGE) | School locations, enrollment, grades served | Yearly | Download | places | 3 |
 | VDOE fall membership | Enrollment by school, grade and group | Yearly | Download | metrics | 2 |
 | School attendance boundaries | Which school serves which address | Yearly | County ArcGIS hubs | places | 2 |
 | School board agendas and minutes | Decisions, boundary changes, budgets | Per meeting | Confirm per district | documents | 3 |
@@ -499,7 +502,7 @@ School ratings come from the state only. GreatSchools and Niche ratings are prop
 
 Link only, never copied: ARLnow, FFXnow, ALXnow, Loudoun Now, InsideNoVa, Prince William Times, county newsrooms. Shown as headlines with a link, if each site's terms allow.
 
-Terms checked December 2026: none can be used yet without written permission.
+Their own feeds can't be used yet without written permission (terms checked December 2026):
 
 | Site | Feed | Terms |
 |---|---|---|
@@ -508,6 +511,8 @@ Terms checked December 2026: none can be used yet without written permission.
 | Loudoun Now | RSS | No automated access |
 | Prince William Times | RSS | No terms page found, ask |
 | InsideNoVa | Blocks automated requests | Not used |
+
+So headlines come from GDELT, an open index that allows any use with a link to it. It covers fewer stories, and the sites above whose terms say no are left out of it too.
 
 Next step: one email to each asking to show headlines with links.
 

@@ -1,12 +1,14 @@
 """The real Dagster jobs, database and dbt models. Only the network call is replaced."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 
 import pytest
 
 from pipelines import runner
-from pipelines.connectors import fairfax_police, nws, schools, usgs, zillow
+from pipelines.connectors import county_news, fairfax_police, gdelt, nws, usgs, zillow
 
 NOW = datetime.now(UTC)
 
@@ -155,17 +157,32 @@ def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):
     assert springfield["properties"]["home_value_change"] == round(100 * (now / before - 1), 1)
     assert len(springfield["properties"]["trend"]) == 13
     assert springfield["properties"]["trend"][-1] == round(now)
+    assert springfield["properties"]["rent_trend"][-1] == springfield["properties"]["rent"]
     assert "Polygon" in springfield["geometry"]["type"]
 
 
-def test_schools_are_compared_with_state_targets(run_job, sample, tmp_path):
-    assert run_job(schools, sample("schools")).success
-    found = {
-        f["properties"]["name"]: f["properties"]["targets_met"]
-        for f in published(tmp_path, "schools")["features"]
+def test_news_is_recent_and_shown_once(run_job, sample, tmp_path):
+    raw = sample("gdelt")
+    story = next(a for a in raw["articles"] if a["domain"] in gdelt.OUTLETS)
+    story["seendate"] = NOW.strftime("%Y%m%dT%H%M%SZ")
+    copy = {**story, "url": "https://example.com/copy"}
+    old = {
+        **story,
+        "url": "https://example.com/old",
+        "title": "Old",
+        "seendate": "20200101T000000Z",
     }
-    assert found == {
-        "Langley High": 2,
-        "Lake Ridge Elementary": 0,
-        "Early Childhood Center": None,
-    }
+    assert run_job(gdelt, {"articles": [story, copy, old]}).success
+    [feature] = published(tmp_path, "news")["features"]
+    assert feature["geometry"] is None
+    assert feature["properties"]["title"] == gdelt.tidy_title(story["title"])
+
+
+def test_county_news_is_published_with_its_link(run_job, sample, tmp_path):
+    raw = sample("county_news")
+    today = format_datetime(NOW)
+    raw = {url: re.sub(r"(?<=<pubDate>)[^<]+", today, feed) for url, feed in raw.items()}
+    assert run_job(county_news, raw).success
+    updates = [f["properties"] for f in published(tmp_path, "official")["features"]]
+    assert {u["outlet"] for u in updates} == {"Fairfax County Police", "Loudoun County"}
+    assert all(u["source_url"].startswith("https://") for u in updates)
