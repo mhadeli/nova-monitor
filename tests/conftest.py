@@ -15,7 +15,12 @@ TEST_DATABASE = "nova_test"
 @pytest.fixture
 def sample():
     """A fresh copy of a saved response: sample("nws")"""
-    return lambda source: json.loads((FIXTURES / f"{source}.json").read_text())
+
+    def read(source):
+        file = next(FIXTURES.glob(f"{source}.*"))
+        return json.loads(file.read_text()) if file.suffix == ".json" else file.read_text()
+
+    return read
 
 
 @pytest.fixture(scope="session")
@@ -39,5 +44,5 @@ def db(database, tmp_path, monkeypatch):
     monkeypatch.setenv("PUBLISH_DIR", str(tmp_path))
     monkeypatch.setenv("HTTP_USER_AGENT", "test")
     with psycopg.connect(autocommit=True) as conn:
-        conn.execute("truncate raw.events, raw.readings, raw.places, raw.runs")
+        conn.execute("truncate raw.events, raw.readings, raw.places, raw.metrics, raw.runs")
         yield conn

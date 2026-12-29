@@ -1,5 +1,6 @@
 """What connectors return, and the source registry. Validation happens here, before the database."""
 
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -37,6 +38,7 @@ class Place(Record):
     name: str
     lon: FiniteFloat
     lat: FiniteFloat
+    details: dict = {}
 
 
 class Reading(Record):
@@ -47,6 +49,15 @@ class Reading(Record):
     observed_at: AwareDatetime
     value: FiniteFloat
     unit: str
+
+
+class Metric(Record):
+    """One number for a ZIP code and period. A fetch replaces the range of periods it returns."""
+
+    metric: str
+    zip: str
+    period: date
+    value: FiniteFloat
 
 
 class Source(Record):

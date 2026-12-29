@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from pipelines import runner
-from pipelines.connectors import nws, usgs
+from pipelines.connectors import fairfax_police, nws, schools, usgs, zillow
 
 NOW = datetime.now(UTC)
 
@@ -114,3 +114,44 @@ def test_a_failed_fetch_is_logged_and_changes_nothing(run_job, levels, db, monke
     ok, error = db.execute("select ok, error from raw.runs order by id desc limit 1").fetchone()
     assert not ok and "got 0 records" in error
     assert db.execute("select count(*) from raw.readings").fetchone()[0] > 0
+
+
+def test_crime_covers_the_last_7_full_days(run_job, sample, tmp_path, db):
+    assert run_job(fairfax_police, sample("fairfax_police")).success
+    [zip_code] = [f["properties"] for f in published(tmp_path, "crime")["features"]]
+    assert (zip_code["first_day"], zip_code["last_day"]) == ("2026-12-21", "2026-12-27")
+    assert zip_code["reports"] == 5, "today is not over, so it is not counted"
+    assert zip_code["by_type"][0] == ["Theft", 2]
+
+    # a report the police remove from their file goes away here too
+    kept = [line for line in sample("fairfax_police").splitlines() if "13B" not in line]
+    run_job(fairfax_police, "\n".join(kept))
+    again = published(tmp_path, "crime")["features"][0]["properties"]
+    assert again["reports"] == 4
+
+
+def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):
+    raw = sample("zillow")
+    assert run_job(zillow, raw).success
+    homes = {f["properties"]["id"]: f for f in published(tmp_path, "homes")["features"]}
+    assert set(homes) == {"homes:22152", "homes:20105"}, "Richmond is not in the region"
+    springfield = homes["homes:22152"]
+    [row] = [r for r in raw["home_value"] if r["RegionName"] == "22152"]
+    months = sorted(column for column in row if column.startswith("20"))
+    now, before = float(row[months[-1]]), float(row[months[-13]])
+    assert springfield["properties"]["home_value"] == round(now)
+    assert springfield["properties"]["home_value_change"] == round(100 * (now / before - 1), 1)
+    assert "Polygon" in springfield["geometry"]["type"]
+
+
+def test_schools_are_compared_with_state_targets(run_job, sample, tmp_path):
+    assert run_job(schools, sample("schools")).success
+    found = {
+        f["properties"]["name"]: f["properties"]["targets_met"]
+        for f in published(tmp_path, "schools")["features"]
+    }
+    assert found == {
+        "Langley High": 2,
+        "Lake Ridge Elementary": 0,
+        "Early Childhood Center": None,
+    }

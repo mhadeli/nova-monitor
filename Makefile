@@ -24,8 +24,10 @@ pipeline: ## Run the schedules, with the Dagster screen at localhost:3000
 	uv run dagster dev
 
 update: ## Fetch and publish every source once
-	uv run dagster job execute -m pipelines.definitions -j update_nws
-	uv run dagster job execute -m pipelines.definitions -j update_usgs
+	@failed=; for source in nws usgs fairfax_police schools zillow; do \
+		uv run dagster job execute -m pipelines.definitions -j update_$$source || failed="$$failed $$source"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed, so their last good data stays up:$$failed"; exit 1; fi
 
 web: ## Run the site at localhost:5173
 	npm --prefix web run dev

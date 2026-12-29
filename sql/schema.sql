@@ -8,6 +8,12 @@ create table if not exists raw.areas (
     geom geometry(MultiPolygon, 4326) not null
 );
 
+create table if not exists raw.zips (
+    zip text primary key,
+    name text not null,
+    geom geometry(MultiPolygon, 4326) not null
+);
+
 create table if not exists raw.runs (
     id bigint generated always as identity primary key,
     source text not null,
@@ -55,4 +61,16 @@ create table if not exists raw.readings (
     unit text not null,
     fetched_at timestamptz not null,
     primary key (place_id, metric, observed_at)
+);
+
+alter table raw.places add column if not exists details jsonb not null default '{}';
+
+create table if not exists raw.metrics (
+    source text not null,
+    metric text not null,
+    zip text not null references raw.zips,
+    period date not null,
+    value double precision not null,
+    fetched_at timestamptz not null,
+    primary key (source, metric, zip, period)
 );

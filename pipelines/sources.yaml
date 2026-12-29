@@ -24,3 +24,36 @@ usgs:
   cron: "*/15 * * * *"
   stale_after_minutes: 60
   min_rows: 20
+
+fairfax_police:
+  name: Fairfax County Police
+  url: https://www.fairfaxcounty.gov/police/data-transparency
+  license: Fairfax County public data
+  tables: [metrics]
+  model: crime_reports
+  layer: crime
+  cron: "0 7 * * *"
+  stale_after_minutes: 2880  # 2 days
+  min_rows: 50
+
+schools:
+  name: Virginia School Quality Profiles
+  url: https://schoolquality.virginia.gov/
+  license: Virginia Department of Education and NCES public data
+  tables: [places]
+  model: school_results
+  layer: schools
+  cron: "0 8 1 * *"
+  stale_after_minutes: 50400  # 35 days
+  min_rows: 400
+
+zillow:
+  name: Zillow Research
+  url: https://www.zillow.com/research/data/
+  license: Free for public use with attribution to Zillow
+  tables: [metrics]
+  model: home_values
+  layer: homes
+  cron: "0 9 * * 1"
+  stale_after_minutes: 14400  # 10 days
+  min_rows: 1000
