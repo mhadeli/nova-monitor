@@ -1,6 +1,6 @@
 # NoVA Monitor
 
-A map of Northern Virginia built from public data. Switch layers on and off, then click anything for details and its source.
+A dashboard of Northern Virginia built from public data: a map with layers you can switch on and off, and a live panel for each source. Click anything, on the map or in a panel, for details and where it came from.
 
 **Status:** in development, not deployed yet. The full plan is in [docs/plan.md](docs/plan.md).
 
@@ -11,7 +11,7 @@ A map of Northern Virginia built from public data. Switch layers on and off, the
 | Layer | Source | Updates |
 |---|---|---|
 | Weather and flood alerts | National Weather Service | 5 min |
-| Stream levels | U.S. Geological Survey | 15 min |
+| Creek and river levels | U.S. Geological Survey | 15 min |
 | School results | Virginia School Quality Profiles, NCES | Yearly, checked monthly |
 | Crime reports | Fairfax County Police | Daily |
 | Home values and rents | Zillow Research | Monthly, checked weekly |
@@ -58,11 +58,12 @@ The site only reads files and never talks to the database. If a fetch or a data 
 2. Add an entry to `pipelines/sources.yaml`. The job and schedule are created from it.
 3. Add a dbt model with tests in `dbt/models/`.
 4. Save a small real response in `tests/fixtures/` and test `parse` on it.
-5. In `web/src/lib/`, add the layer to `layers.ts`, its colors to `Map.svelte` and its pop-up to `Details.svelte`. Its legend goes in `web/src/routes/+page.svelte`.
+5. In `web/src/lib/`, add the layer to `layers.ts` (its panel is built from there), its colors to `Map.svelte` and its pop-up to `Details.svelte`. Its legend goes in `web/src/routes/+page.svelte`.
 
 ## Limits
 
-- Stream levels are provisional USGS data. They are feet above each gauge's own zero mark, so they can't be compared between gauges.
+- Creek trends start when the pipeline first runs and cover up to 24 hours.
+- Creek and river levels are provisional USGS data. They are feet above each gauge's own zero mark, so they can't be compared between gauges.
 - Alerts issued by county are drawn as the whole county.
 - Marine alerts for the Potomac are not included.
 - School results compare reading and math with the state's own targets. They are not the state's overall school rating, which is published on a site that blocks automated downloads.

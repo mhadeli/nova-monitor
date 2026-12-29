@@ -1,10 +1,16 @@
 <script lang="ts">
-	import { clock, dollars, schoolYear, unwrap, type Item, type Layer } from './layers.ts';
+	import {
+		clock,
+		dollars,
+		movement,
+		schoolYear,
+		unwrap,
+		yearly,
+		type Item,
+		type Layer
+	} from './layers.ts';
 
 	let { item, layer, now }: { item: Item; layer: Layer; now: Date } = $props();
-
-	const change = (percent: number | null) =>
-		percent === null ? '' : `${percent > 0 ? '+' : ''}${percent.toFixed(1)}% in a year`;
 </script>
 
 {#if item.key === 'weather'}
@@ -29,6 +35,7 @@
 	{const stream = $derived(item.properties)}
 	<h3>{stream.name}</h3>
 	<p class="figure">{stream.value.toFixed(2)} {stream.unit}</p>
+	<p>{movement(stream, now)}</p>
 	<p class="soft">
 		Height above this gauge's own zero mark. Compare it with itself, not with other gauges.
 	</p>
@@ -100,12 +107,12 @@
 		<tbody>
 			<tr>
 				<th scope="row">Typical home value</th>
-				<td><strong>{dollars(home.home_value)}</strong><br />{change(home.home_value_change)}</td>
+				<td><strong>{dollars(home.home_value)}</strong><br />{yearly(home.home_value_change)}</td>
 			</tr>
 			{#if home.rent}
 				<tr>
 					<th scope="row">Typical rent</th>
-					<td><strong>{dollars(home.rent)}</strong> a month<br />{change(home.rent_change)}</td>
+					<td><strong>{dollars(home.rent)}</strong> a month<br />{yearly(home.rent_change)}</td>
 				</tr>
 			{/if}
 		</tbody>

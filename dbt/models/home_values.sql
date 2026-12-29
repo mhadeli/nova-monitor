@@ -1,4 +1,5 @@
--- Typical home value and rent by ZIP code, with the change over a year
+-- Typical home value and rent by ZIP code, with the change over a year.
+-- trend holds the home value of each month in that year.
 with months as (
     select
         zip,
@@ -18,6 +19,7 @@ by_zip as (
         max(value) filter (
             where metric = 'home_value' and to_char(period, 'YYYY-MM') = to_char(latest - interval '1 year', 'YYYY-MM')
         ) as home_value_last_year,
+        jsonb_agg(round(value) order by period) filter (where metric = 'home_value') as trend,
         max(value) filter (where metric = 'rent' and period = latest) as rent,
         max(value) filter (
             where metric = 'rent' and to_char(period, 'YYYY-MM') = to_char(latest - interval '1 year', 'YYYY-MM')
@@ -32,6 +34,7 @@ select
     v.month,
     round(v.home_value) as home_value,
     round((100 * (v.home_value / v.home_value_last_year - 1))::numeric, 1) as home_value_change,
+    v.trend,
     round(v.rent) as rent,
     round((100 * (v.rent / v.rent_last_year - 1))::numeric, 1) as rent_change,
     z.geom

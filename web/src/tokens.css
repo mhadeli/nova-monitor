@@ -3,11 +3,14 @@
 	color-scheme: light dark;
 
 	--paper: light-dark(#fbfbf9, #15181a);
+	--ground: light-dark(#e9ebe9, #0b0d0e); /* behind the panels */
 	--ink: light-dark(#16191b, #eceeee);
 	--ink-soft: light-dark(#5a6266, #a3acb0);
 	--rule: light-dark(#dcdedb, #30363a);
 	--accent: light-dark(#1d5673, #7dbbda);
 	--accent-wash: light-dark(#e9f0f3, #1f2c33);
+
+	--fresh: light-dark(#1a7f4b, #4cc38a);
 
 	/* Weather alerts. The three differ in lightness as well as hue, and a word always
 	   sits beside them. */
@@ -24,14 +27,15 @@
 	--crime: light-dark(#d6458a, #e24d8b);
 	--stream: light-dark(#0b6e8f, #63c3e3);
 
-	/* Home values: one hue, from low to high */
-	--home-1: light-dark(#b3a3f0, #5643a0);
-	--home-2: light-dark(#947fe8, #6f5ac4);
-	--home-3: light-dark(#765cdc, #8b78e0);
-	--home-4: light-dark(#5a3fc0, #a898ef);
-	--home-5: light-dark(#3f2a94, #cabff8);
+	/* Home values: one hue, from low to high. Only on the map, which is always dark. */
+	--home-1: #5643a0;
+	--home-2: #6f5ac4;
+	--home-3: #8b78e0;
+	--home-4: #a898ef;
+	--home-5: #cabff8;
 
 	--font: 'Inter Variable', system-ui, sans-serif;
+	--text-tiny: 0.75rem;
 	--text-small: 0.8125rem;
 	--text-body: 0.9375rem;
 	--text-title: 1.0625rem;
