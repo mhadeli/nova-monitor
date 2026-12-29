@@ -40,10 +40,12 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 
 ## Design
 
-The look: a calm weather app crossed with a newspaper front page. The data is the only thing with color.
+The look: a real map with green parks and blue water, a clean layer list beside it, and details in a pop-up where you click.
 
-- **Basemap:** muted grey, light and dark versions, no points of interest clutter
-- **Color:** one accent color for the brand; other color only means severity (normal, worth watching, unusual), in a colorblind-safe scale
+- **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first, and only those are downloaded
+- **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
+- **Basemap:** colored, light and dark versions, no points of interest clutter
+- **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark
 - **Type:** one family (Inter), tabular numerals for all numbers
 - **Numbers:** always with unit, date and source link; a sparkline beside every metric
 - **Layout:** 8px spacing grid; on phones the map is full screen with a bottom sheet
@@ -142,12 +144,12 @@ One YAML file holds for each source: name, URL, license, refresh interval, stale
 | `events` | Things that happen | Alerts, delays, incidents, permits |
 | `places` | Things that stay put | Stream gauges, stations, schools |
 | `readings` | Numbers over time at a place | Stream levels |
-| `metrics` (week 3) | Numbers over time by area | Home values, crime counts |
+| `metrics` | Numbers over time by ZIP | Home values, crime counts |
 | `briefs` (week 5) | Published briefs and their facts | One row per day |
 
 `events` fields: `id`, `source`, `source_url`, `category`, `title`, `severity`, `geom`, `area_ids`, `observed_at`, `expires_at`, `ended_at`, `fetched_at`, `raw`
 
-`metrics` fields: `source`, `source_url`, `metric`, `area_id`, `period`, `value`, `fetched_at`
+`metrics` fields: `source`, `metric`, `zip`, `period`, `value`, `fetched_at`
 
 - `id` is `source:native_id`, so re-running a fetch never creates duplicates
 - `area_ids` is a list, because one alert can cover several counties
@@ -256,7 +258,7 @@ nova-monitor/
 - [ ] Record fields, update times and terms of use
 - [ ] Replace any source that can't be automated
 - [x] Load county and city boundaries
-- [ ] Load ZIP boundaries
+- [x] Load ZIP boundaries
 - [ ] Make a one-page mockup of the four screens and the token file
 
 **Done when:** six samples are saved and documented, and the mockup exists
@@ -271,7 +273,10 @@ nova-monitor/
 **Done when:** the public map updates without manual work
 
 ### Week 3: Complete the layers
-- [ ] Add Metro, housing, crime and schools
+- [x] Add housing, crime and schools
+- [ ] Add Metro (needs a WMATA key)
+- [x] Layer list with checkboxes, legends and pop-ups
+- [ ] Add the state's overall school rating (needs a yearly manual download)
 - [ ] Add checks for missing, stale and duplicate data
 - [ ] Build the Sources screen
 - [ ] Break one source on purpose and confirm the stale label appears
@@ -350,7 +355,7 @@ nova-monitor/
 | The LLM makes a mistake | It only rewrites; check every number; fall back to the template |
 | The project grows too big | No new layers until version 1 is live; tiers are in order |
 | Hosting costs rise | The site is files on a CDN; set a monthly limit on the VPS and LLM |
-| The site looks cluttered as layers grow | Few layers on by default, the rest in the picker; color only for severity |
+| The site looks cluttered as layers grow | Few layers on by default, the rest in the picker; one color family per layer |
 | The VPS dies | Nightly backup to object storage; the site stays up on its last files |
 
 ## After launch
