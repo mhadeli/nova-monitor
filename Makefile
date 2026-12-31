@@ -27,7 +27,7 @@ basemap: ## Download the background map (about 65 MB). Repeat every few months.
 pipeline: ## Run the schedules, with the Dagster screen at localhost:3000
 	uv run dagster dev
 
-update: ## Fetch and publish every source once, or only some: make update SOURCES="nws usgs"
+update: ## Fetch and publish every source once, or only some: make update SOURCES="gdelt zillow"
 	@failed=; for source in $(SOURCES); do \
 		uv run dagster job execute -m pipelines.definitions -j update_$$source || failed="$$failed $$source"; \
 	done; \

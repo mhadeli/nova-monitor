@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { crimeColor } from './crime.ts';
-	import { movement } from './describe.ts';
-	import { ago, clock, day, dollars, plural, unwrap, yearly } from './format.ts';
+	import { ago, day, dollars, plural, yearly } from './format.ts';
 	import type { Item, Layer } from './layers.ts';
 
 	let { item, layer, now }: { item: Item; layer: Layer; now: Date } = $props();
@@ -21,37 +20,7 @@
 	};
 </script>
 
-{#if item.key === 'weather'}
-	{const alert = $derived(item.properties)}
-	<h3>{alert.title}</h3>
-	<p class="soft">
-		<span class="severity">{alert.severity}</span> · {alert.area_names.join(', ')}
-	</p>
-	{#if alert.expires_at}<p>Until <strong>{clock(alert.expires_at, now)}</strong></p>{/if}
-	{#if alert.instruction}<p class="text">{unwrap(alert.instruction)}</p>{/if}
-	{#if alert.description}
-		<details>
-			<summary>Full text</summary>
-			<p class="text">{unwrap(alert.description)}</p>
-		</details>
-	{/if}
-	<p class="source soft">
-		Issued {clock(alert.observed_at, now)} ·
-		<a href={alert.source_url}>{source.name} record</a>
-	</p>
-{:else if item.key === 'streams'}
-	{const stream = $derived(item.properties)}
-	<h3>{stream.name}</h3>
-	<p class="figure">{stream.value.toFixed(2)} {stream.unit}</p>
-	<p>{movement(stream, now)}</p>
-	<p class="soft">
-		Height above this gauge's own zero mark. Compare it with itself, not with other gauges.
-	</p>
-	<p class="source soft">
-		Measured {clock(stream.observed_at, now)} · near {stream.area_name} ·
-		<a href={stream.source_url}>{source.name}</a>
-	</p>
-{:else if item.key === 'crime'}
+{#if item.key === 'crime'}
 	{const crime = $derived(item.properties)}
 	<h3>{crime.name}</h3>
 	<p class="figure">{plural(crime.reports, 'report')}</p>
@@ -117,27 +86,15 @@
 		line-height: 1.3;
 	}
 
-	.severity {
-		text-transform: capitalize;
-	}
-
 	.figure {
 		font-size: var(--text-masthead);
 		font-weight: 700;
 		line-height: 1.2;
 	}
 
-	.text {
-		white-space: pre-line;
-	}
-
 	.source {
 		padding-top: var(--space-2);
 		border-top: 1px solid var(--rule);
-	}
-
-	summary {
-		cursor: pointer;
 	}
 
 	table {

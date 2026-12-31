@@ -36,8 +36,3 @@ export function clock(iso: string, now: Date): string {
 	const weekday = withinWeek ? { weekday: 'short' } : { month: 'short', day: 'numeric' };
 	return `${format(date, weekday as Intl.DateTimeFormatOptions)} ${time}`;
 }
-
-/** The weather service wraps its text at 69 characters. Keep only paragraphs and bullets. */
-export function unwrap(text: string): string {
-	return text.replace(/([^\n])\n(?!\n|\s*[-*] )/g, '$1 ').trim();
-}

@@ -29,27 +29,6 @@ class Event(Record):
     raw: dict
 
 
-class Place(Record):
-    """Something that stays put, such as a stream gauge."""
-
-    id: str
-    source_url: HttpUrl
-    kind: str
-    name: str
-    lon: FiniteFloat
-    lat: FiniteFloat
-
-
-class Reading(Record):
-    """One measurement at a place."""
-
-    place_id: str
-    metric: str
-    observed_at: AwareDatetime
-    value: FiniteFloat
-    unit: str
-
-
 class Metric(Record):
     """One number for a ZIP code and period. A fetch replaces the range of periods it returns."""
 

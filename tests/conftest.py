@@ -14,7 +14,7 @@ TEST_DATABASE = "nova_test"
 
 @pytest.fixture
 def sample():
-    """A fresh copy of a saved response: sample("nws")"""
+    """A fresh copy of a saved response: sample("gdelt")"""
 
     def read(source):
         file = next(FIXTURES.glob(f"{source}.*"))
@@ -44,5 +44,5 @@ def db(database, tmp_path, monkeypatch):
     monkeypatch.setenv("PUBLISH_DIR", str(tmp_path))
     monkeypatch.setenv("HTTP_USER_AGENT", "test")
     with psycopg.connect(autocommit=True) as conn:
-        conn.execute("truncate raw.events, raw.readings, raw.places, raw.metrics, raw.runs")
+        conn.execute("truncate raw.events, raw.metrics, raw.runs")
         yield conn

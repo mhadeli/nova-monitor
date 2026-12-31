@@ -9,7 +9,7 @@ One place for public information about Northern Virginia: live, sourced, and goo
 
 ## Goals
 
-- Show weather, water, transit, housing and crime on one map, next to local news
+- Show transit, housing and crime on one map, next to local news
 - Give every county, city and ZIP its own page with the same data
 - Publish a short daily brief with a source for every statement
 - Show how fresh each source is, and say so when one fails
@@ -42,7 +42,7 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 The look: a live dashboard. A status bar on top, a dark map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
 
 - **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first
-- **Panels:** one per source, each with its age, totals, and every item with its trend. Alerts lead with the most severe and creeks with the fastest rising; places are listed by name, never ranked
+- **Panels:** one per source, each with its age, totals, and every item with its trend. News leads with the newest; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
 - **Basemap:** always dark so the layers stand out, no points of interest clutter. Panels follow the visitor's light or dark theme
 - **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark
@@ -62,16 +62,15 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 
 | Layer | Source | Refresh | Access |
 |---|---|---|---|
-| Weather alerts | National Weather Service API | 1 min | No key, loaded by the browser, with an hourly copy as backup |
-| Stream levels | USGS Water Data API | Hourly | Free key |
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
 | Crime | Fairfax and Prince William county police, Loudoun Sheriff | Daily | Counted differently, don't compare |
-| Rain radar | National Weather Service map service | 5 min | No key, loaded by the browser |
 | Local news | GDELT, an open index of headlines | Hourly | No key, often busy |
 | Police and county news | Fairfax County Police and Loudoun County feeds | Hourly | RSS |
 
 School results were built and then dropped in December 2026: they change once a year and don't fit a live dashboard. The code is in the Git history (branch `dashboard`).
+
+Weather alerts, rain radar and stream levels were also built and then dropped in December 2026, to keep the dashboard to news, crime and homes. The code is in the Git history (commit `46bccbe`).
 
 ### Tier 2: after launch, through shared connectors
 
@@ -115,7 +114,7 @@ flowchart LR
 
 Why:
 
-- Traffic peaks during storms, exactly when a database-backed site is most likely to fall over; files on a CDN don't
+- Traffic peaks on big news days, exactly when a database-backed site is most likely to fall over; files on a CDN don't
 - "Keep the last good data" needs no code: the old file stays until a good new one replaces it
 - No API server to build, secure, or pay for
 - The database can be down for maintenance without the site going down
@@ -143,9 +142,8 @@ One YAML file holds for each source: name, URL, license, refresh interval, stale
 |---|---|---|
 | `areas` | Boundaries | Counties, cities, ZIPs |
 | `runs` | Every fetch attempt | Start, end, status, row count, error |
-| `events` | Things that happen | Alerts, headlines, delays, incidents, permits |
-| `places` | Things that stay put | Stream gauges, stations |
-| `readings` | Numbers over time at a place | Stream levels |
+| `events` | Things that happen | Headlines, delays, incidents, permits |
+| `places` (not built) | Things that stay put | Stations |
 | `metrics` | Numbers over time by ZIP | Home values, crime counts |
 | `briefs` (week 5) | Published briefs and their facts | One row per day |
 
@@ -154,9 +152,8 @@ One YAML file holds for each source: name, URL, license, refresh interval, stale
 `metrics` fields: `source`, `metric`, `zip`, `period`, `value`, `fetched_at`
 
 - `id` is `source:native_id`, so re-running a fetch never creates duplicates
-- `area_ids` is a list, because one alert can cover several counties
-- Places up to 1 km outside the boundary are kept, because the Potomac and its gauges belong to Maryland and DC
-- `ended_at` lets expired alerts leave the map but stay in history
+- `area_ids` is a list, because one event can cover several counties
+- `ended_at` marks events the source no longer lists; they stay in history
 - Raw responses are saved to object storage only when their content changes, so a parser bug can be fixed and replayed
 
 ### Publisher
@@ -170,13 +167,13 @@ Runs after each successful fetch and writes:
 | `brief/latest.json` | Today's brief | 1 hour |
 | `tiles/*.pmtiles` | Basemap and large static layers | Long |
 
-Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` every 5 minutes, and the National Weather Service for alerts every minute. Place pages are rebuilt nightly so they work in search results and link previews.
+Each live file carries its own update time, so a layer can't look fresh when its file is old. The site polls `live/` every 5 minutes. Place pages are rebuilt nightly so they work in search results and link previews.
 
 ### Failure behaviour
 
 - A failed fetch is retried, then logged in `runs`; the published file is left alone
 - When a source passes its stale-after time, its label turns from "updated 3 min ago" to "stale since 2:10 pm" on every screen
-- A run that returns fewer rows than the source's minimum is treated as failed, not published (for weather alerts zero is normal)
+- A run that returns fewer rows than the source's minimum is treated as failed, not published
 - A failed dbt test stops the run before publishing
 - An external ping after each run alerts me when the runner itself stops
 
@@ -217,7 +214,7 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 | Charts | Observable Plot | Clean defaults, small API |
 | AI brief | Any small LLM with structured output | It only rewrites; a cheap model is enough |
 | Hosting | GitHub Pages | Free, no keys |
-| Runner | GitHub Actions, every hour, with the database kept in its cache between runs | Free for a public repo. Move to a small server with Docker Compose if news and creeks must be faster |
+| Runner | GitHub Actions, every hour, with the database kept in its cache between runs | Free for a public repo. Move to a small server with Docker Compose if news must be faster |
 | Delivery | GitHub Actions | Tests, and a merge to `main` deploys |
 | Monitoring | Healthchecks-style ping per run, uptime check on the site | Know when it stops |
 | Tooling | uv, ruff, pytest | Standard |
@@ -273,7 +270,7 @@ nova-monitor/
 
 ### Week 2: One layer, end to end, in public
 - [x] Set up Docker, PostgreSQL, Dagster, dbt and the publisher
-- [x] Add weather alerts and stream levels
+- [x] Add weather alerts and stream levels (dropped later)
 - [x] Set up CI
 - [x] Build the basemap and the map screen with "last updated" labels
 - [x] Deploy with hourly updates (GitHub Pages)
@@ -284,7 +281,7 @@ nova-monitor/
 ### Week 3: Complete the layers
 - [x] Add housing and crime
 - [x] Add local news and county news
-- [x] Rain radar over the map, crime colored by type, home values or rents
+- [x] Rain radar over the map (dropped later), crime colored by type, home values or rents
 - [ ] Add Metro (needs a WMATA key)
 - [x] Layer list with checkboxes, legends and pop-ups
 - [x] Dashboard: status bar, map and a panel per source
@@ -353,7 +350,7 @@ nova-monitor/
 - Don't publish names or exact addresses from police data; crime dots sit in the middle of their ZIP code or town
 - Don't store addresses that visitors search for
 - Link to news stories instead of copying them
-- Point people to official alerts for emergencies
+- Tell people to call 911 in an emergency
 - Show the license and attribution for every source
 - Don't scrape a site whose terms forbid it; identify the project in every request
 
@@ -367,7 +364,7 @@ nova-monitor/
 | The project grows too big | No new layers until version 1 is live; tiers are in order |
 | Hosting costs rise | The site is files on a CDN; set a monthly limit on the LLM |
 | The site looks cluttered as layers grow | Few layers on by default, the rest in the picker; one color family per layer |
-| GitHub runs are late, skipped or turned off | Every layer shows its age; the site stays up on its last files; weather alerts and radar don't depend on them |
+| GitHub runs are late, skipped or turned off | Every layer shows its age; the site stays up on its last files |
 
 ## After launch
 
@@ -391,8 +388,6 @@ Every public source worth considering, grouped by topic. This is the backlog, no
 
 | Source | Gives | Updates | Access | Shape | Tier |
 |---|---|---|---|---|---|
-| National Weather Service API | Alerts, forecasts | 5 min | No key | events | 1 |
-| USGS Water Data API | Stream levels and flow | 15 min | Free key | events, places | 1 |
 | NOAA tide gauges (CO-OPS) | Potomac tidal levels, Old Town flooding | 6 min | No key | events | 2 |
 | AirNow (EPA) | Air quality index | Hourly | Free key | metrics | 2 |
 | FEMA flood hazard layer | Flood zones | Rare | ArcGIS / download | places | 2 |
@@ -531,6 +526,7 @@ Next step: one email to each asking to show headlines with links.
 | Source | Why not |
 |---|---|
 | GreatSchools, Niche | Proprietary ratings |
+| National Weather Service, USGS stream levels | Built, then dropped in December 2026 |
 | MLS listings | Licensed data |
 | Dominion outage map | No public feed; scraping not permitted |
 | Waze, Google traffic | Partner-only or paid |

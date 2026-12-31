@@ -10,10 +10,8 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from pipelines.records import ROOT, SOURCES, Event, Metric, Place, Reading, Record
+from pipelines.records import ROOT, SOURCES, Event, Metric, Record
 
-# Maryland and DC own the Potomac, so its gauges sit just outside Virginia's boundary.
-NEAR_METERS = 1000
 AREAS_FILE = ROOT / "data/areas.geojson"
 ZIPS_FILE = ROOT / "data/zips.geojson"
 
@@ -90,8 +88,6 @@ def store(
     with conn.cursor() as cur:
         if "events" in SOURCES[source].tables:  # even with no events: all of them may be over
             store_events(cur, source, rows(Event), fetched_at)
-        store_places(cur, rows(Place))
-        store_readings(cur, rows(Reading))
         store_metrics(cur, source, rows(Metric))
 
 
@@ -120,38 +116,6 @@ def store_events(cur: psycopg.Cursor, source: str, events: list[dict], now: date
         "update raw.events set ended_at = %s "
         "where source = %s and ended_at is null and id != all(%s)",
         [now, source, [e["id"] for e in events]],
-    )
-
-
-def store_places(cur: psycopg.Cursor, places: list[dict]) -> None:
-    # Anything too far from Northern Virginia is dropped by the join to areas.
-    cur.executemany(
-        """
-        insert into raw.places (id, source, source_url, kind, name, geom, area_id, fetched_at)
-        select %(id)s, %(source)s, %(source_url)s, %(kind)s, %(name)s, p.geom, a.area_id,
-               %(fetched_at)s
-        from (select st_setsrid(st_point(%(lon)s, %(lat)s), 4326) as geom) p
-        join raw.areas a on st_dwithin(a.geom::geography, p.geom::geography, %(near)s)
-        order by st_distance(a.geom::geography, p.geom::geography)
-        limit 1
-        on conflict (id) do update set
-            source_url = excluded.source_url, name = excluded.name, geom = excluded.geom,
-            area_id = excluded.area_id, fetched_at = excluded.fetched_at
-        """,
-        [{**place, "near": NEAR_METERS} for place in places],
-    )
-
-
-def store_readings(cur: psycopg.Cursor, readings: list[dict]) -> None:
-    cur.executemany(
-        """
-        insert into raw.readings (place_id, metric, observed_at, value, unit, fetched_at)
-        select id, %(metric)s, %(observed_at)s, %(value)s, %(unit)s, %(fetched_at)s
-        from raw.places where id = %(place_id)s
-        on conflict (place_id, metric, observed_at) do update set
-            value = excluded.value, unit = excluded.unit, fetched_at = excluded.fetched_at
-        """,
-        readings,
     )
 
 

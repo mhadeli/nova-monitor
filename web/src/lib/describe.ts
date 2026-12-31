@@ -2,7 +2,7 @@
 
 import { NO_CRIME_DATA, totals } from './crime.ts';
 import { ago, clock, day, dollars, MINUTE, month, plural, yearly } from './format.ts';
-import { MEASURES, SEVERITY, type Home, type Item, type Key, type Layer, type Measure, type Stream } from './layers.ts';
+import { MEASURES, type Home, type Item, type Key, type Layer, type Measure } from './layers.ts';
 
 /** How old a layer is, and whether that is too old. */
 export function age(layer: Layer, now: Date): { stale: boolean; label: string } {
@@ -13,15 +13,10 @@ export function age(layer: Layer, now: Date): { stale: boolean; label: string } 
 }
 
 /** What a layer holds, in one line. */
-export function summary(key: Key, layer: Layer, stale: boolean, measure: Measure): string {
+export function summary(key: Key, layer: Layer, measure: Measure): string {
 	const count = layer.features.length;
 	const first = layer.features[0]?.properties;
-	if (key === 'weather') {
-		if (count) return `${count} in effect`;
-		return stale ? 'None were in effect at the last update' : 'None in effect';
-	}
 	if (!first) return 'Nothing reported';
-	if (key === 'streams') return `${plural(count, 'gauge')}, fastest rising first`;
 	if (key === 'crime') {
 		const reports = totals(layer as Layer<'crime'>).reduce((sum, [, count]) => sum + count, 0);
 		return `${plural(reports, 'report')} in 7 days. Each county counts in its own way, so don't compare them. ${NO_CRIME_DATA}`;
@@ -36,7 +31,6 @@ export interface Row {
 	name: string;
 	note: string;
 	value: string;
-	color?: string;
 	trend?: number[] | null;
 	/** the page this comes from, for lines that quote someone */
 	source?: { name: string; url: string };
@@ -44,20 +38,6 @@ export interface Row {
 
 export function row(item: Item, now: Date, measure: Measure): Row {
 	switch (item.key) {
-		case 'weather': {
-			const { title, area_names, expires_at, severity } = item.properties;
-			const until = expires_at ? `Until ${clock(expires_at, now)} · ` : '';
-			return {
-				name: title,
-				note: until + area_names.join(', '),
-				value: severity,
-				color: SEVERITY[severity as keyof typeof SEVERITY] ?? 'notice'
-			};
-		}
-		case 'streams': {
-			const { name, value, unit, trend } = item.properties;
-			return { name, note: movement(item.properties, now), value: `${value.toFixed(2)} ${unit}`, trend };
-		}
 		case 'crime': {
 			const { name, reports, first_day, last_day } = item.properties;
 			const note = `${day(first_day)} to ${day(last_day)}`;
@@ -78,13 +58,9 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 	}
 }
 
-/** The most severe alerts, the fastest rising creeks and the newest stories come first. Everything
- * else is by name, so no place is ranked. */
+/** The newest stories come first. Everything else is by name, so no place is ranked. */
 export function sorted(layer: Layer, key: Key): Item[] {
-	const urgency = ['extreme', 'severe', 'moderate', 'minor', 'unknown'];
 	const order = ({ key, properties }: Item) => {
-		if (key === 'weather') return urgency.indexOf(properties.severity);
-		if (key === 'streams') return -rise(properties);
 		if (key === 'news' || key === 'official') return -Date.parse(properties.observed_at);
 		return 0;
 	};
@@ -94,16 +70,6 @@ export function sorted(layer: Layer, key: Key): Item[] {
 }
 
 const label = ({ properties }: Item) => ('title' in properties ? properties.title : properties.name);
-const rise = ({ value, trend }: Stream) => value - (trend?.[0] ?? value);
-
-/** "Up 0.42 ft since 5:15 PM" */
-export function movement(stream: Stream, now: Date): string {
-	if (!stream.trend_from || (stream.trend?.length ?? 0) < 2) return '';
-	const since = `since ${clock(stream.trend_from, now)}`;
-	const change = rise(stream);
-	if (Math.abs(change) < 0.05) return `Steady ${since}`;
-	return `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change).toFixed(2)} ${stream.unit} ${since}`;
-}
 
 /** Points for an SVG line. A change under 2% is drawn nearly flat, so noise doesn't look like news. */
 export function points(values: number[], width: number, height: number): string {

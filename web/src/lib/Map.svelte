@@ -13,11 +13,11 @@
 
 	let {
 		layers,
-		radar,
 		measure,
 		now,
 		chosen = $bindable()
 	}: MapContent & {
+		now: Date;
 		/** set by the panels to show one item */
 		chosen: Selection | null;
 	} = $props();
@@ -39,7 +39,7 @@
 	const story = $derived(
 		item?.key === 'news' || item?.key === 'official' ? item.geometry : undefined
 	);
-	const style = () => mapStyle({ layers, radar, measure, now }, hit?.id, story, token);
+	const style = () => mapStyle({ layers, measure }, hit?.id, story, token);
 
 	onMount(() => {
 		maplibre.setWorkerUrl(workerUrl);
@@ -92,7 +92,7 @@
 		map!.fitBounds(bounds, { padding: edges(), maxZoom: 13 });
 	});
 
-	// The layer was switched off, or the alert ended.
+	// The layer was switched off, or the item is no longer in it.
 	$effect(() => {
 		if (hit && !item) popup.remove();
 	});

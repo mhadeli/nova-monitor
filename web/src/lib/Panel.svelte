@@ -31,8 +31,7 @@
 	const most = $derived(Math.max(1, ...bars.map(([, count]) => count)));
 </script>
 
-{#snippet line({ name, note, value, color, trend }: Row)}
-	{#if color}<span class="dot" style:--color="var(--{color})"></span>{/if}
+{#snippet line({ name, note, value, trend }: Row)}
 	<span class="name">
 		{name}
 		{#if note}<small>{note}</small>{/if}
@@ -56,7 +55,7 @@
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class="body" tabindex="0" role="group" aria-labelledby="{key}-title">
 		{#if layer && status}
-			<p class="soft">{summary(key, layer, status.stale, measure)}</p>
+			<p class="soft">{summary(key, layer, measure)}</p>
 			{@render children?.()}
 			{#if bars.length}
 				<ul class="bars">
@@ -253,9 +252,5 @@
 		max-width: 40%;
 		font-weight: 600;
 		text-align: right;
-	}
-
-	.value::first-letter {
-		text-transform: uppercase;
 	}
 </style>
