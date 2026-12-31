@@ -42,27 +42,6 @@ create table if not exists raw.events (
 );
 create index if not exists events_open on raw.events (source) where ended_at is null;
 
-create table if not exists raw.places (
-    id text primary key,
-    source text not null,
-    source_url text not null,
-    kind text not null,
-    name text not null,
-    geom geometry(Point, 4326) not null,
-    area_id text not null references raw.areas,
-    fetched_at timestamptz not null
-);
-
-create table if not exists raw.readings (
-    place_id text not null references raw.places,
-    metric text not null,
-    observed_at timestamptz not null,
-    value double precision not null,
-    unit text not null,
-    fetched_at timestamptz not null,
-    primary key (place_id, metric, observed_at)
-);
-
 create table if not exists raw.metrics (
     source text not null,
     metric text not null,

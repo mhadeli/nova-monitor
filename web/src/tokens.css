@@ -12,12 +12,7 @@
 	--accent-wash: light-dark(#e9f0f3, #1f2c33);
 
 	--fresh: light-dark(#1a7f4b, #4cc38a);
-
-	/* Weather alerts. The three differ in lightness as well as hue, and a word always
-	   sits beside them. */
-	--notice: light-dark(#6f7a80, #8b979d);
-	--watch: light-dark(#c07a00, #e9a93a);
-	--warning: light-dark(#c22a1a, #ff7d57);
+	--stale: light-dark(#c07a00, #e9a93a);
 
 	/* Crime types. No nine colors stay apart for every color-blind reader, so the name is always
 	   given too: in the legend, the panel and the pop-up. */
@@ -30,8 +25,6 @@
 	--crime-7: light-dark(#6a4ce2, #9887ef);
 	--crime-8: light-dark(#ec4647, #eb6263);
 	--crime-other: light-dark(#8a9296, #a3acb0);
-
-	--stream: light-dark(#0b6e8f, #63c3e3);
 
 	/* Home values: one hue, from low to high. Only on the map, which is always dark. */
 	--home-1: #5643a0;
@@ -119,7 +112,7 @@ button {
 }
 
 .status.stale::before {
-	background: var(--watch);
+	background: var(--stale);
 }
 
 :focus-visible {

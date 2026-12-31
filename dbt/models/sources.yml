@@ -7,15 +7,6 @@ sources:
     tables:
       - name: areas
       - name: zips
-  - name: nws
-    schema: raw
-    tables:
-      - name: events
-  - name: usgs
-    schema: raw
-    tables:
-      - name: places
-      - name: readings
   - name: fairfax_police
     schema: raw
     tables:

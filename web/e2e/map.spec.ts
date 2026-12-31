@@ -24,36 +24,6 @@ function layer(age: number, features: Item[]) {
 	};
 }
 
-const alert = {
-	geometry: { type: 'Polygon', coordinates: square(0.1) },
-	properties: {
-		id: 'nws:1',
-		title: 'Flood Warning',
-		severity: 'severe',
-		description: 'Streams continue\nto rise.',
-		instruction: "Turn around, don't drown.",
-		source_url: 'https://example.com/alert',
-		observed_at: minutesAgo(30),
-		expires_at: minutesAgo(-60),
-		area_names: ['Loudoun County']
-	}
-};
-
-const creek = {
-	geometry: { type: 'Point', coordinates: [-77.4, 38.9] },
-	properties: {
-		id: 'usgs:1',
-		name: 'Example Creek',
-		area_name: 'Loudoun County',
-		value: 5.5,
-		unit: 'ft',
-		observed_at: minutesAgo(10),
-		trend: [4, 5.5],
-		trend_from: minutesAgo(120),
-		source_url: 'https://example.com/creek'
-	}
-};
-
 const home = {
 	geometry: { type: 'Polygon', coordinates: square(0.05) },
 	properties: {
@@ -99,8 +69,8 @@ const crime = {
 
 /** Serve this data and nothing else: no base map, no outside requests. */
 async function open(page: Page, files: Record<string, object>) {
-	await page.route(/\/data\/|protomaps|noaa\.gov|weather\.gov/, (route) => {
-		const name = route.request().url().match(/(\w+)(?:\.geojson|\?)/)?.[1] ?? '';
+	await page.route(/\/data\/|protomaps/, (route) => {
+		const name = route.request().url().match(/(\w+)\.geojson/)?.[1] ?? '';
 		return files[name] ? route.fulfill({ json: files[name] }) : route.fulfill({ status: 404 });
 	});
 	await page.goto('/');
@@ -112,12 +82,8 @@ const popup = (page: Page) => page.locator('.maplibregl-popup');
 const choose = (page: Page, name: RegExp) => page.getByRole('button', { name }).click();
 
 test('every source has a panel, and choosing a line shows it on the map', async ({ page }) => {
-	await open(page, {
-		weather: layer(3, [alert]),
-		streams: layer(3, [creek]),
-		crime: layer(3, [crime])
-	});
-	await expect(page.getByText('1 in effect')).toBeVisible();
+	await open(page, { crime: layer(3, [crime]), homes: layer(3, [home]) });
+	await expect(page.getByRole('region', { name: 'Home values and rents' })).toBeVisible();
 	// the map is dark even when the page is light, so their text colors differ
 	const ink = (selector: string) =>
 		page.locator(selector).evaluate((element) => getComputedStyle(element).color);
@@ -125,18 +91,18 @@ test('every source has a panel, and choosing a line shows it on the map', async 
 	await expect(page.getByText(/^3 reports in 7 days/)).toBeVisible();
 
 	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
-	await expect(checkbox(page, 'Creek and river levels')).not.toBeChecked();
-	await choose(page, /Example Creek/);
-	await expect(popup(page)).toContainText('Up 1.50 ft');
-	await expect(checkbox(page, 'Creek and river levels')).toBeChecked();
+	await checkbox(page, 'Crime reports').uncheck();
+	await choose(page, /22152 Springfield/);
+	await expect(popup(page)).toContainText('3 reports');
+	await expect(checkbox(page, 'Crime reports')).toBeChecked();
 
-	await checkbox(page, 'Creek and river levels').uncheck();
+	await checkbox(page, 'Crime reports').uncheck();
 	await expect(popup(page)).toHaveCount(0);
-	await expect(page.getByRole('button', { name: /Example Creek/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /22152 Springfield/ })).toBeVisible();
 });
 
 test('a pop-up shows details and the source, fully on screen', async ({ page }) => {
-	await open(page, { weather: layer(3, [alert]), crime: layer(3, [crime]) });
+	await open(page, { crime: layer(3, [crime]) });
 	await choose(page, /22152 Springfield.*3 reports/);
 	await expect(popup(page).getByRole('row', { name: 'Vandalism 1' })).toBeVisible();
 	await expect(popup(page).getByRole('link', { name: 'Test source' })).toHaveAttribute(
@@ -156,60 +122,32 @@ test('a pop-up shows details and the source, fully on screen', async ({ page }) 
 });
 
 test('clicking the map lists everything at that spot', async ({ page }) => {
-	await open(page, { weather: layer(3, [alert]), streams: layer(3, [creek]) });
-	await choose(page, /Example Creek/); // brings the creek, inside the alert, into view
+	const inside = { ...crime, geometry: { type: 'Point', coordinates: [-77.4, 38.9] } };
+	await open(page, { crime: layer(3, [inside]), homes: layer(3, [home]) });
+	await choose(page, /22152 Springfield/); // brings the dots, inside the home area, into view
 	await expect(popup(page)).toBeVisible();
 	await page.waitForTimeout(800); // the map slides to fit the pop-up
-	// the pop-up points at the creek, so just under its tip is a known place to click
+	// the pop-up points at the dots, so just under its tip is a known place to click
 	const box = (await popup(page).boundingBox())!;
 	await popup(page).getByRole('button', { name: 'Close popup' }).click();
 	await page.mouse.click(box.x + box.width / 2, box.y + box.height);
 
 	await expect(popup(page)).toContainText('1 of 2 here');
-	await expect(popup(page)).toContainText('Example Creek');
+	await expect(popup(page)).toContainText('22152 Springfield');
 	await popup(page).getByRole('button', { name: 'Next' }).click();
-	await expect(popup(page)).toContainText("Turn around, don't drown.");
-	await expect(popup(page).getByRole('link', { name: 'Test source record' })).toHaveAttribute(
-		'href',
-		alert.properties.source_url
-	);
+	await expect(popup(page)).toContainText('Typical home value');
 });
 
-test('says so when data is old, and hides alerts that have ended', async ({ page }) => {
-	const ended = { ...alert, properties: { ...alert.properties, expires_at: minutesAgo(5) } };
-	await open(page, { weather: layer(45, [ended]), news: layer(3, [story]) });
+test('says so when data is old', async ({ page }) => {
+	await open(page, { news: layer(45, [story]), homes: layer(3, [home]) });
 	await expect(page.getByText(/Not updated since/)).toBeVisible();
-	await expect(page.getByText('5 of 6 sources out of date')).toBeVisible(); // four have no file
-	await expect(page.getByText('None were in effect at the last update')).toBeVisible();
-});
-
-test('alerts come straight from the weather service when it answers', async ({ page }) => {
-	const { geometry, properties: p } = alert;
-	const live = {
-		id: '2',
-		'@id': p.source_url,
-		event: 'Flash Flood Warning',
-		severity: 'Severe',
-		messageType: 'Alert',
-		sent: p.observed_at,
-		ends: p.expires_at,
-		geocode: { SAME: ['051107'] }
-	};
-	await open(page, {
-		active: { features: [{ geometry, properties: live }] },
-		areas: { features: [{ geometry, properties: { GEOID: '51107', NAME: 'Loudoun County' } }] },
-		weather: layer(45, [alert])
-	});
-	const weather = page.getByRole('region', { name: 'Weather and floods' });
-	await expect(weather).toContainText('Flash Flood Warning');
-	await expect(weather).toContainText('Just now');
-	await expect(weather).toContainText('1 in effect'); // not the hourly copy too
+	await expect(page.getByText('3 of 4 sources out of date')).toBeVisible(); // two have no file
 });
 
 test('one source failing does not hide the other', async ({ page }) => {
 	await open(page, { news: layer(3, [story]) });
-	const weather = page.getByRole('region', { name: 'Weather and floods' });
-	await expect(weather).toContainText("Couldn't load this. Trying again every 5 minutes.");
+	const homes = page.getByRole('region', { name: 'Home values and rents' });
+	await expect(homes).toContainText("Couldn't load this. Trying again every 5 minutes.");
 	await expect(page.getByText('1 headline from the last 7 days')).toBeVisible();
 });
 

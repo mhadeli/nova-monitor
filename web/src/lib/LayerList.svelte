@@ -26,14 +26,7 @@
 
 {#snippet legend(key: Key)}
 	<ul class="legend">
-		{#if key === 'weather'}
-			{@render swatch('warning', 'Severe', 'area')}
-			{@render swatch('watch', 'Moderate', 'area')}
-			{@render swatch('notice', 'Minor', 'area')}
-			<li><span class="swatch rain"></span>Rain now, light to heavy</li>
-		{:else if key === 'streams'}
-			{@render swatch('stream', 'Gauge', 'ring')}
-		{:else if key === 'crime'}
+		{#if key === 'crime'}
 			{#each CRIMES as { color, types } (color)}{@render swatch(color, types.join(', '))}{/each}
 		{:else}
 			{#each MEASURES[measure].steps as { color, label } (color)}
@@ -124,24 +117,6 @@
 		height: 10px;
 		border-radius: 50%;
 		background: var(--color);
-	}
-
-	.area {
-		width: 16px;
-		border: 2px solid var(--color);
-		border-radius: 2px;
-		background: color-mix(in srgb, var(--color) 25%, transparent);
-	}
-
-	.ring {
-		border: 3px solid var(--color);
-		background: none;
-	}
-
-	.rain {
-		width: 28px;
-		border-radius: 2px;
-		background: linear-gradient(90deg, #1fb5e8, #1fcf2e, #f3e21b, #e8321c); /* as the radar draws it */
 	}
 
 	.step {

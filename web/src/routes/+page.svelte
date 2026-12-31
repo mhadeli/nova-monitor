@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { current } from '#lib/alerts.ts';
 	import { getLayer } from '#lib/data.ts';
 	import { age } from '#lib/describe.ts';
 	import LayerList from '#lib/LayerList.svelte';
@@ -20,7 +19,6 @@
 
 	const layers = $derived<Layers>({
 		...loaded,
-		weather: loaded.weather && current(loaded.weather, now),
 		// not every ZIP code has a rent
 		homes: loaded.homes && {
 			...loaded.homes,
@@ -41,9 +39,6 @@
 	async function load(key: Key) {
 		try {
 			const layer = await getLayer(key);
-			// the hourly copy can be older than the live alerts we already have
-			const have = loaded[key]?.updated_at ?? 0;
-			if (new Date(layer.updated_at) < new Date(have)) return;
 			loaded = { ...loaded, [key]: layer }; // after the wait: other layers load at the same time
 			failed[key] = false;
 		} catch {
@@ -77,10 +72,7 @@
 		tick();
 		const timers = [
 			setInterval(refresh, 300_000),
-			setInterval(() => {
-				now = new Date(); // alerts end on time between downloads
-				if (!document.hidden) load('weather');
-			}, 60_000),
+			setInterval(() => (now = new Date()), 60_000),
 			setInterval(tick, 1000)
 		];
 		return () => timers.forEach(clearInterval);
@@ -91,7 +83,7 @@
 	<title>NoVA Monitor: Northern Virginia on one screen</title>
 	<meta
 		name="description"
-		content="Local news, weather and flood alerts, live rain radar, creek levels, crime reports and home values for Northern Virginia on one screen, with a source for everything."
+		content="Local news, police and county news, crime reports and home values for Northern Virginia on one screen, with a source for everything."
 	/>
 </svelte:head>
 
@@ -114,7 +106,7 @@
 		<div class="map">
 			<!-- loaded separately, so the panels never wait for the map -->
 			{#await import('#lib/Map.svelte') then { default: Map }}
-				<Map layers={visible} radar={!!shown.weather} {measure} {now} bind:chosen />
+				<Map layers={visible} {measure} {now} bind:chosen />
 			{/await}
 			<LayerList bind:shown bind:measure />
 		</div>
@@ -137,8 +129,7 @@
 	</main>
 
 	<footer>
-		Not an emergency service. For official warnings see
-		<a href="https://www.weather.gov/lwx/">weather.gov</a>. In an emergency call 911.
+		Not an emergency service. In an emergency call 911.
 	</footer>
 </div>
 
@@ -186,10 +177,6 @@
 		font-size: var(--text-tiny);
 	}
 
-	footer a {
-		color: inherit;
-	}
-
 	main {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 42%;
@@ -211,12 +198,6 @@
 		gap: var(--space-2);
 		overflow-y: auto;
 		padding: var(--space-2);
-	}
-
-	@media (min-width: 2200px) {
-		.panels {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
 	}
 
 	@media (max-width: 1339px) {

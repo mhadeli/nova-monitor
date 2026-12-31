@@ -2,31 +2,6 @@
 
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
-export interface Alert {
-	id: string;
-	title: string;
-	severity: 'extreme' | 'severe' | 'moderate' | 'minor' | 'unknown';
-	description: string | null;
-	instruction: string | null;
-	source_url: string;
-	observed_at: string;
-	expires_at: string | null;
-	area_names: string[];
-}
-
-export interface Stream {
-	id: string;
-	name: string;
-	area_name: string;
-	value: number;
-	unit: string;
-	observed_at: string;
-	/** levels over the last 24 hours, oldest first */
-	trend?: number[];
-	trend_from?: string;
-	source_url: string;
-}
-
 export interface Crime {
 	id: string;
 	/** which of the layer's sources counted these */
@@ -63,8 +38,6 @@ export interface Story {
 }
 
 interface Properties {
-	weather: Alert;
-	streams: Stream;
 	crime: Crime;
 	homes: Home;
 	news: Story;
@@ -86,18 +59,13 @@ export type Item = { [K in Key]: { key: K; properties: Properties[K] } }[Key];
 
 /** The panels, in order. Those with `on` are also map layers, and `on` ones show at first. */
 export const PANELS: { key: Key; title: string; on?: boolean }[] = [
-	{ key: 'weather', title: 'Weather and floods', on: true },
 	{ key: 'news', title: 'Local news' },
 	{ key: 'official', title: 'Police and county news' },
-	{ key: 'streams', title: 'Creek and river levels', on: false },
 	{ key: 'crime', title: 'Crime reports', on: true },
 	{ key: 'homes', title: 'Home values and rents', on: true }
 ];
 
-/** Colors are names of tokens in tokens.css, for the map and the legends. */
-export const SEVERITY = { extreme: 'warning', severe: 'warning', moderate: 'watch' } as const;
-
-/** The home layer shows one of these at a time. */
+/** The home layer shows one of these at a time. Colors are names of tokens in tokens.css. */
 export const MEASURES = {
 	home_value: {
 		label: 'Home values',

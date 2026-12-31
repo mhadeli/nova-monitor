@@ -6,30 +6,6 @@
 #   every_hours how often the live site does, see .github/workflows/update.yml. Runs there can be late
 #               or skipped, so stale_after_minutes leaves room for that
 #   min_rows    fewer records than this means the fetch failed (0 = empty is normal)
-nws:
-  name: National Weather Service
-  url: https://www.weather.gov/lwx/
-  license: Public domain (US government)
-  tables: [events]
-  model: weather_alerts
-  layer: weather
-  cron: "*/5 * * * *"
-  every_hours: 1
-  stale_after_minutes: 150
-  min_rows: 0
-
-usgs:
-  name: U.S. Geological Survey
-  url: https://waterdata.usgs.gov/
-  license: Public domain (US government), provisional data
-  tables: [places, readings]
-  model: stream_levels
-  layer: streams
-  cron: "*/15 * * * *"
-  every_hours: 1
-  stale_after_minutes: 150
-  min_rows: 20
-
 fairfax_police:
   name: Fairfax County Police
   url: https://www.fairfaxcounty.gov/police/data-transparency

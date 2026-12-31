@@ -13,11 +13,8 @@ Public information about Northern Virginia on one screen: a map with layers you 
 
 | Layer | Source | Updates |
 |---|---|---|
-| Weather and flood alerts | National Weather Service | Every minute |
-| Rain radar | National Weather Service | Every 5 minutes |
 | Local news | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | Hourly |
 | Police and county news | Fairfax County Police, Loudoun County | Hourly |
-| Creek and river levels | U.S. Geological Survey | Hourly |
 | Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
 | Home values and rents | Zillow Research | Monthly, checked weekly |
 
@@ -30,7 +27,6 @@ flowchart LR
     C --> D[Shape and test<br/>dbt]
     D --> E[Publish<br/>GeoJSON files]
     E --> F[Show<br/>Svelte, MapLibre]
-    N[National Weather Service] -- alerts and radar, live --> F
 ```
 
 1. **Fetch.** Every hour, GitHub Actions fetches the sources that are due. Each source has one connector that downloads the data and turns it into checked records.
@@ -39,7 +35,7 @@ flowchart LR
 4. **Publish.** Each view becomes a small file with its source, license and update time.
 5. **Show.** The site is static. It reads those files and never talks to the database.
 
-If a step fails, nothing is published: the last good file stays up and the site shows how old it is. Alerts and radar can't wait an hour, so the visitor's browser loads them straight from the National Weather Service.
+If a step fails, nothing is published: the last good file stays up and the site shows how old it is.
 
 ## Tech stack
 
@@ -77,7 +73,7 @@ make update      # fetch and publish every source once
 make web         # http://localhost:5173
 ```
 
-- `make update SOURCES="nws usgs"` fetches only some sources.
+- `make update SOURCES="gdelt zillow"` fetches only some sources.
 - `make pipeline` keeps the data updating, with the Dagster screen at http://localhost:3000.
 - `make check` runs everything CI runs.
 - After you pull new code, run `make setup` again.
@@ -103,7 +99,6 @@ make web         # http://localhost:5173
 
 **Timing**
 - GitHub can start an hourly run late or skip it. Every layer shows its age.
-- If a browser can't reach the National Weather Service, it shows the last hourly copy of the alerts.
 
 **Crime**
 - It covers Fairfax, Prince William and Loudoun counties. Arlington's open data stops in 2022, Alexandria offers only a search form, and no usable data was found for the smaller cities.
@@ -117,14 +112,12 @@ make web         # http://localhost:5173
 - ARLnow, FFXnow, ALXnow, Potomac Local and Loudoun Now are left out because their terms require permission.
 - A story is placed by the town or county in its headline. If there is none, the whole region or county is outlined.
 
-**Other layers**
-- Creek levels are provisional, and are measured from each gauge's own zero mark, so gauges can't be compared.
-- Alerts issued by county are drawn as the whole county. Marine alerts for the Potomac are not included.
+**Homes**
 - Home values and rents are Zillow's estimates.
 
 ## Data credits
 
-- **Public domain:** National Weather Service, U.S. Geological Survey, U.S. Census Bureau (boundaries)
+- **Public domain:** U.S. Census Bureau (boundaries)
 - **Crime reports and county news:** Fairfax County Police, Prince William County Police, Loudoun County Sheriff's Office, Loudoun County
 - **Headlines:** found through the [GDELT Project](https://www.gdeltproject.org/), owned by their publishers
 - **Home values and rents:** [Zillow Research](https://www.zillow.com/research/data/)
