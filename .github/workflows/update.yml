@@ -83,7 +83,7 @@ jobs:
         id: basemap
         with:
           path: web/static/data/basemap.pmtiles
-          key: basemap-${{ steps.month.outputs.name }}
+          key: basemap-${{ steps.month.outputs.name }}-${{ hashFiles('Makefile') }} # the Makefile says which area
           restore-keys: basemap-
       - name: Download the background map, once a month
         if: steps.basemap.outputs.cache-hit != 'true'

@@ -4,7 +4,7 @@
 	import { getLayer, getOffices } from '#lib/data.ts';
 	import { age } from '#lib/describe.ts';
 	import LayerList from '#lib/LayerList.svelte';
-	import { AREAS, PANELS, type Key, type Layer, type Layers, type Measure } from '#lib/layers.ts';
+	import { PANELS, type Key, type Layer, type Layers, type Measure } from '#lib/layers.ts';
 	import MeasureButtons from '#lib/MeasureButtons.svelte';
 	import Panel from '#lib/Panel.svelte';
 	import ThemeSwitch from '#lib/ThemeSwitch.svelte';
@@ -16,6 +16,7 @@
 	);
 	let measure = $state<Measure>('home_value');
 	let highlight = $state<string | null>(null); // the color chosen in a legend
+	let level = $state<number | null>(null); // the step chosen in the crime legend
 	let offices = $state.raw<Awaited<ReturnType<typeof getOffices>>>();
 	let side = $state(42); // the sidebar's width, in percent of the window
 	let sideOpen = $state(true);
@@ -75,26 +76,22 @@
 		});
 	}
 
-	/** Crime and homes color the same ZIP codes, so showing one hides the other. */
-	function colorBy(area: Key | null) {
-		for (const key of AREAS) shown[key] = key === area;
-		highlight = null; // its layer may be gone
-	}
-
-	function show(key: Key) {
-		if (!AREAS.includes(key)) shown[key] = true;
-		else if (!shown[key]) colorBy(key);
+	function clear() {
+		highlight = null;
+		level = null;
 	}
 
 	/** Make one color stand out, or go back to normal if it already does. */
 	function pick(color: string, key?: Key) {
-		if (key) show(key);
-		highlight = highlight === color ? null : color;
+		const next = highlight === color ? null : color;
+		clear(); // another type of crime has other steps
+		highlight = next;
+		if (key) shown[key] = true;
 		if (highlight) scrollTo({ top: 0 }); // on phones the map may be scrolled out of view
 	}
 
 	function choose(key: Key, id: string) {
-		show(key);
+		shown[key] = true;
 		chosen = { key, id };
 	}
 
@@ -168,14 +165,15 @@
 		<div class="map">
 			<!-- loaded separately, so the panels never wait for the map -->
 			{#await import('#lib/Map.svelte') then { default: Map }}
-				<Map layers={visible} {measure} {dark} {highlight} {now} bind:chosen />
+				<Map layers={visible} {measure} {dark} {highlight} {level} {now} bind:chosen />
 			{/await}
 			<LayerList
 				bind:shown
 				bind:measure
+				bind:level
 				{highlight}
 				onhighlight={pick}
-				oncolorby={colorBy}
+				onswitch={clear}
 			/>
 		</div>
 

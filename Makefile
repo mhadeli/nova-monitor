@@ -17,11 +17,13 @@ setup: .env ## Install everything, start the database, load boundaries
 	cp .env.example .env
 	@echo "Created .env. Run make again." && exit 1
 
-basemap: ## Download the background map (about 65 MB). Repeat every few months.
+# All of Maryland, DC and Delaware, and the parts of Virginia and West Virginia around us.
+# BOUNDS in web/src/lib/Map.svelte matches the box.
+basemap: ## Download the background map (about 125 MB). Repeat every few months.
 	mkdir -p $(PUBLISH_DIR)
 	docker run --rm -v "$(CURDIR)/$(PUBLISH_DIR):/out" protomaps/go-pmtiles extract \
 		https://build.protomaps.com/$$(date -u -v-1d +%Y%m%d 2>/dev/null || date -u -d yesterday +%Y%m%d).pmtiles \
-		/out/basemap.partial --bbox=-78.1,38.4,-76.9,39.4 --maxzoom=14
+		/out/basemap.partial --bbox=-79.6,37.8,-75.0,40.0 --maxzoom=13
 	mv -f $(PUBLISH_DIR)/basemap.partial $(PUBLISH_DIR)/basemap.pmtiles
 
 pipeline: ## Run the schedules, with the Dagster screen at localhost:3000

@@ -17,6 +17,7 @@
 		measure,
 		dark,
 		highlight,
+		level,
 		now,
 		chosen = $bindable()
 	}: MapContent & {
@@ -26,6 +27,8 @@
 	} = $props();
 
 	const REGION: maplibre.LngLatBoundsLike = [-77.97, 38.5, -77.03, 39.33];
+	/** What the base map covers, as in the Makefile. Past it there is nothing to see. */
+	const BOUNDS: maplibre.LngLatBoundsLike = [-79.6, 37.8, -75, 40];
 
 	let container: HTMLDivElement;
 	let content: HTMLDivElement;
@@ -38,12 +41,17 @@
 	let index = $state(0);
 	const hit = $derived(hits[index]);
 	const item = $derived(hit && find(layers, hit.key, hit.id));
-	/** What the mouse is on. Touch screens have no such thing. */
-	let hover = $state.raw<(Selection & { x: number; y: number; flip: boolean }) | null>(null);
-	const hoverKey = $derived(hover?.key);
-	const hoverId = $derived(hover?.id);
-	const hovered = $derived(hoverKey && hoverId && !hits.length && find(layers, hoverKey, hoverId));
-	const style = () => mapStyle({ layers, measure, dark, highlight }, item?.geometry, token);
+	/** What the mouse is on: one point, or the areas there. Touch screens have no such thing. */
+	let hover = $state.raw<{ x: number; y: number; flip: boolean; found: Selection[] } | null>(null);
+	const hoverKey = $derived(hover?.found[0].key);
+	const hoverId = $derived(hover?.found[0].id);
+	const hints = $derived(
+		(hits.length ? [] : (hover?.found ?? []))
+			.map(({ key, id }) => find(layers, key, id))
+			.filter((item) => item !== undefined)
+			.map((item) => hint(item, now, measure, highlight))
+	);
+	const style = () => mapStyle({ layers, measure, dark, highlight, level }, item?.geometry, token);
 
 	onMount(() => {
 		maplibre.setWorkerUrl(workerUrl);
@@ -57,6 +65,7 @@
 				style: style(),
 				bounds: REGION,
 				fitBoundsOptions: { padding: edges() },
+				maxBounds: BOUNDS,
 				minZoom: 7,
 				maxZoom: 17,
 				dragRotate: false,
@@ -65,15 +74,18 @@
 			created.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
 			created.on('click', (event) => show(under(event.point), event.lngLat));
 			created.on('mousemove', (event) => {
-				const [first] = under(event.point);
-				created!.getCanvas().style.cursor = first ? 'pointer' : '';
+				const all = under(event.point);
+				const found = POINTS.includes(all[0]?.key) ? all.slice(0, 1) : all;
+				created!.getCanvas().style.cursor = found.length ? 'pointer' : '';
 				const mouse = matchMedia('(hover: hover)').matches;
 				const { x, y } = event.point;
-				hover = first && mouse ? { ...first, x, y, flip: x > container.clientWidth / 2 } : null;
+				hover = found.length && mouse ? { found, x, y, flip: x > container.clientWidth / 2 } : null;
 			});
 			created.on('mouseout', () => (hover = null));
 			created.setMissingStyleImageResolver((id) => {
-				if (id.startsWith('hatch-')) created!.addImage(id, hatch(), { pixelRatio: 2 });
+				const [kind, color, opacity] = id.split(' ');
+				if (kind === 'hatch') created!.addImage(id, hatch(), { pixelRatio: 2 });
+				if (kind === 'badge') created!.addImage(id, badge(color, Number(opacity)), { pixelRatio: 2 });
 			});
 			created.once('style.load', () => (map = created));
 		} catch {
@@ -163,7 +175,7 @@
 	/** On wide screens the layer list covers the left side of the map. */
 	function edges() {
 		const wide = matchMedia('(min-width: 901px)').matches;
-		return { top: 24, left: wide ? 280 : 24, right: 48, bottom: 32 };
+		return { top: 24, left: wide ? 296 : 24, right: 48, bottom: 32 };
 	}
 
 	/** Stripes for areas without data. Three lines, so the squares join without a seam. */
@@ -179,6 +191,22 @@
 		return context.getImageData(0, 0, 12, 12);
 	}
 
+	/** A circle for a number, in a shade of the crime legend. */
+	function badge(color: string, opacity: number): ImageData {
+		const context = new OffscreenCanvas(52, 52).getContext('2d')!;
+		context.arc(26, 26, 23, 0, 2 * Math.PI);
+		context.fillStyle = token('paper');
+		context.fill();
+		context.fillStyle = token(color);
+		context.globalAlpha = opacity;
+		context.fill();
+		context.globalAlpha = 1;
+		context.lineWidth = 2.5;
+		context.strokeStyle = token('ink');
+		context.stroke();
+		return context.getImageData(0, 0, 52, 52);
+	}
+
 	function token(name: string): string {
 		// read through a real property, because light-dark() is only resolved there
 		container.style.color = `var(--${name})`;
@@ -187,8 +215,7 @@
 </script>
 
 <div class={['map', dark && 'dark']} bind:this={container} role="region" aria-label="Map of Northern Virginia"></div>
-{#if hover && hovered}
-	{const [name, value] = $derived(hint(hovered, now, measure, highlight))}
+{#if hover && hints.length}
 	<!-- a shortcut for the mouse: the panels and pop-ups say the same -->
 	<p
 		class={['hint', hover.flip && 'flip']}
@@ -196,7 +223,10 @@
 		style:top="{hover.y}px"
 		aria-hidden="true"
 	>
-		{name}{#if value}<strong>{value}</strong>{/if}
+		{#each hints as [name, value], i (i)}
+			{#if name !== hints[i - 1]?.[0]}<span>{name}</span>{/if}
+			{#if value}<strong>{value}</strong>{/if}
+		{/each}
 	</p>
 {/if}
 {#if failed}
@@ -255,8 +285,12 @@
 		translate: calc(-100% - 14px) 14px;
 	}
 
+	.hint span,
 	.hint strong {
 		display: block;
+	}
+
+	.hint strong {
 		font-size: var(--text-small);
 	}
 
