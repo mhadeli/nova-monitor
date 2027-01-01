@@ -1,5 +1,5 @@
 -- Crime reports by ZIP code over each department's last 7 complete days.
--- Published as one point per ZIP code or town, never where something happened.
+-- Published as the whole ZIP code or town, never where something happened.
 {% set departments = {
     'fairfax_police': '51059',
     'loudoun_sheriff': '51107',
@@ -65,8 +65,10 @@ select
     b.today - 1 as last_day,
     b.reports,
     b.by_type,
-    -- inside the department's own county, so two departments never share a point
-    st_pointonsurface(st_intersection(st_union(part.geom), a.geom)) as geom
+    -- inside the department's own county, so two departments never cover the same ground
+    st_simplifypreservetopology(
+        st_collectionextract(st_intersection(st_union(part.geom), a.geom), 3), 0.0005
+    ) as geom
 from by_zip as b
 inner join places as z on b.zip = z.zip
 inner join {{ source('reference', 'areas') }} as a on b.area_id = a.area_id
