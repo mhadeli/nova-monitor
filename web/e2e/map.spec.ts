@@ -82,7 +82,8 @@ const crime = {
 		by_type: [
 			['Theft', 2],
 			['Vandalism', 1]
-		]
+		],
+		center: [-77.4, 38.9]
 	}
 };
 
@@ -95,7 +96,11 @@ async function open(page: Page, files: Record<string, object>) {
 	await page.goto('/');
 }
 
-const checkbox = (page: Page, name: string) => page.getByRole('checkbox', { name });
+const tab = (page: Page, name: string) => page.getByRole('radio', { name });
+/** On phones the layer list starts closed, because it covers the map. */
+const toggleLayers = async (page: Page) => {
+	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
+};
 const popup = (page: Page) => page.locator('.maplibregl-popup');
 
 const choose = (page: Page, name: RegExp) => page.getByRole('button', { name }).click();
@@ -105,13 +110,16 @@ test('every source has a panel, and choosing a line shows it on the map', async 
 	await expect(page.getByRole('region', { name: 'Homes' })).toBeVisible();
 	await expect(page.getByText(/^3 reports in 7 days/)).toBeVisible();
 
-	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
-	await checkbox(page, 'Crime reports').uncheck();
+	await toggleLayers(page);
+	await expect(tab(page, 'Crime')).toBeChecked();
+	await choose(page, /20175 Leesburg/); // homes and crime color the same places, so they take turns
+	await expect(popup(page)).toContainText('Typical home value');
+	await expect(tab(page, 'Homes')).toBeChecked();
 	await choose(page, /22152 Springfield/);
 	await expect(popup(page)).toContainText('3 reports');
-	await expect(checkbox(page, 'Crime reports')).toBeChecked();
+	await expect(tab(page, 'Crime')).toBeChecked();
 
-	await checkbox(page, 'Crime reports').uncheck();
+	await tab(page, 'Crime').press('ArrowRight'); // by keyboard, because on phones the pop-up is over it
 	await expect(popup(page)).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /22152 Springfield/ })).toBeVisible();
 });
@@ -138,6 +146,9 @@ test('a pop-up shows details and the source, fully on screen', async ({ page }) 
 
 test('clicking the map lists everything at that spot', async ({ page }) => {
 	await open(page, { development: layer(3, [project]), homes: layer(3, [home]) });
+	await toggleLayers(page);
+	await tab(page, 'Homes').check();
+	await toggleLayers(page);
 	await choose(page, /Fifty townhouses/); // brings the ring, inside the home area, into view
 	await expect(popup(page).getByRole('link', { name: 'Open the case' })).toBeVisible();
 	await page.waitForTimeout(800); // the map slides to fit the pop-up
@@ -192,9 +203,7 @@ test('home values switch to rents, then to homes for sale', async ({ page }) => 
 	await expect(homes).toContainText('Asking $499,720');
 });
 
-test('choosing a color makes it stand out on the map, and choosing it again undoes it', async ({
-	page
-}) => {
+test('choosing a type of crime shows only that, and choosing it again undoes it', async ({ page }) => {
 	await open(page, { crime: layer(3, [crime]) });
 	const map = page.getByRole('region', { name: 'Map of Northern Virginia' });
 	const look = async () => {
@@ -207,11 +216,27 @@ test('choosing a color makes it stand out on the map, and choosing it again undo
 	await expect(theft).toHaveAttribute('aria-pressed', 'true');
 	expect(await look()).not.toBe(normal);
 
-	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
-	const legend = page.locator('.layers').getByRole('button', { name: 'Theft', exact: true });
-	await expect(legend).toHaveAttribute('aria-pressed', 'true'); // the two go together
-	await legend.click();
+	await toggleLayers(page);
+	const legend = (name: string) => page.locator('.layers').getByRole('button', { name, exact: true });
+	await expect(legend('Theft')).toHaveAttribute('aria-pressed', 'true'); // the two go together
+	await expect(page.locator('.ramp')).toContainText('10+'); // one type has smaller steps
+	await legend('Theft').click();
 	await expect(theft).toHaveAttribute('aria-pressed', 'false');
+	await expect(legend('All types')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('.ramp')).toContainText('20+');
+});
+
+test('the mouse shows the name and number of an area', async ({ page, hasTouch }) => {
+	test.skip(hasTouch, 'needs a mouse');
+	await open(page, { crime: layer(3, [crime]) });
+	await choose(page, /22152 Springfield/); // the pop-up points at the middle of the area
+	await page.waitForTimeout(800); // the map slides to fit the pop-up
+	const box = (await popup(page).boundingBox())!;
+	await popup(page).getByRole('button', { name: 'Close popup' }).click();
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height + 10);
+	await expect(page.locator('main .map .hint')).toHaveText('22152 Springfield3 reports');
+	await page.mouse.move(5, 5);
+	await expect(page.locator('main .map .hint')).toHaveCount(0);
 });
 
 test('the page says if federal offices are open, and nothing when it cannot know', async ({ page }) => {

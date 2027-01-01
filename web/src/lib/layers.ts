@@ -11,6 +11,8 @@ export interface Crime {
 	last_day: string;
 	reports: number;
 	by_type: [string, number][];
+	/** where its number goes on the map */
+	center: [number, number];
 }
 
 export interface Home {
@@ -83,9 +85,12 @@ export const PANELS: { key: Key; title: string; on?: boolean }[] = [
 	{ key: 'news', title: 'Local news' },
 	{ key: 'official', title: 'Police and county news' },
 	{ key: 'crime', title: 'Crime reports', on: true },
-	{ key: 'homes', title: 'Homes', on: true },
+	{ key: 'homes', title: 'Homes', on: false },
 	{ key: 'development', title: 'New development', on: false }
 ];
+
+/** These color the same ZIP codes, so the map shows one at a time. */
+export const AREAS: Key[] = ['crime', 'homes'];
 
 /** The home layer shows one of these at a time. Colors are names of tokens in tokens.css. */
 export const MEASURES = {

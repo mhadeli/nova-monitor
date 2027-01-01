@@ -1,7 +1,6 @@
-/** The crime layer: its types and colors, its totals, and its dots on the map. */
+/** The crime layer: its types and colors, its totals, and its shades on the map. */
 
-import type { FeatureCollection, MultiPolygon, Polygon, Position } from 'geojson';
-import type { Layer } from './layers.ts';
+import type { Crime, Layer } from './layers.ts';
 
 /** Color is the name of a token in tokens.css. */
 export const CRIMES = [
@@ -18,7 +17,8 @@ export const CRIMES = [
 export const crimeColor = (type: string) =>
 	CRIMES.find(({ types }) => types.includes(type))?.color ?? 'crime-other';
 
-/** Empty places on the crime map need an explanation. */
+/** The counties whose police publish reports (GEOID). The rest of the map is hatched. */
+export const COUNTED = ['51059', '51107', '51153'];
 export const NO_CRIME_DATA = 'No data yet for Arlington, Alexandria and the smaller cities.';
 
 /** Crime reports by type across all ZIP codes, most first. */
@@ -30,45 +30,23 @@ export function totals(layer: Layer<'crime'>): [type: string, count: number][] {
 	return [...sums].sort((a, b) => b[1] - a[1]);
 }
 
-/** One dot per report, spread evenly over its ZIP code or town, same types together in the order.
- * The police don't say where it happened, and a pile in the middle would look like a place. */
-export function dots(layer: Layer<'crime'>): FeatureCollection {
-	const features = layer.features.flatMap(({ geometry, properties: { id, by_type } }) => {
-		const colors = by_type.flatMap(([type, count]) => Array<string>(count).fill(crimeColor(type)));
-		return spread(geometry as Polygon | MultiPolygon, colors.length).map((coordinates, i) => ({
-			type: 'Feature' as const,
-			geometry: { type: 'Point' as const, coordinates },
-			properties: { id, color: colors[i] }
-		}));
+/** All types together, and the color of one type when it is chosen in a legend. */
+export const ALL_CRIME = 'crime-all';
+export const crimeShown = (highlight: string | null) =>
+	highlight?.startsWith('crime-') ? highlight : ALL_CRIME;
+
+/** How many reports an area has in a color. */
+export const count = ({ reports, by_type }: Crime, color: string) =>
+	color === ALL_CRIME
+		? reports
+		: by_type.reduce((sum, [type, n]) => sum + (crimeColor(type) === color ? n : 0), 0);
+
+/** More reports, stronger color. One type has fewer reports than all together, so its steps are smaller. */
+export function shades(color: string): { from: number; label: string; opacity: number }[] {
+	const starts = color === ALL_CRIME ? [1, 5, 10, 20] : [1, 2, 5, 10];
+	return starts.map((from, i) => {
+		const to = starts[i + 1] - 1;
+		const label = i === 3 ? `${from}+` : to === from ? `${from}` : `${from}–${to}`;
+		return { from, label, opacity: [0.22, 0.45, 0.68, 0.92][i] };
 	});
-	return { type: 'FeatureCollection', features };
-}
-
-/** Evenly spaced points inside an area. The same area always gives the same points, so dots don't
- * jump when the data is refreshed. */
-export function spread(area: Polygon | MultiPolygon, count: number): Position[] {
-	const rings = area.type === 'Polygon' ? area.coordinates : area.coordinates.flat();
-	const xs = rings.flat().map(([x]) => x);
-	const ys = rings.flat().map(([, y]) => y);
-	const [left, bottom] = [Math.min(...xs), Math.min(...ys)];
-	const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - bottom];
-	const points: Position[] = [];
-	// steps of these two fractions fill a square evenly (the R2 sequence); keep what lands inside
-	for (let i = 1; points.length < count && i < 100_000; i++) {
-		const point = [left + ((i * 0.7548776662) % 1) * width, bottom + ((i * 0.569840291) % 1) * height];
-		if (inside(point, rings)) points.push(point);
-	}
-	return points;
-}
-
-/** Crossing an odd number of edges on the way out means inside, and holes take care of themselves. */
-function inside([x, y]: Position, rings: Position[][]): boolean {
-	let odd = false;
-	for (const ring of rings) {
-		for (let i = 1; i < ring.length; i++) {
-			const [[x1, y1], [x2, y2]] = [ring[i - 1], ring[i]];
-			if (y1 > y !== y2 > y && x < x1 + ((y - y1) / (y2 - y1)) * (x2 - x1)) odd = !odd;
-		}
-	}
-	return odd;
 }

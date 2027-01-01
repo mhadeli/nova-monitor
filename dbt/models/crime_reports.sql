@@ -55,26 +55,34 @@ places as (
         geom,
         substr(name, 7) as town
     from {{ source('reference', 'zips') }}
+),
+
+shaped as (
+    select
+        'crime:' || b.source || ':' || b.zip as id,
+        b.source,
+        case when b.source = 'loudoun_sheriff' then z.town else z.name end as name,
+        b.today - 7 as first_day,
+        b.today - 1 as last_day,
+        b.reports,
+        b.by_type,
+        -- inside the department's own county, so two departments never cover the same ground
+        st_simplifypreservetopology(
+            st_collectionextract(st_intersection(st_union(part.geom), a.geom), 3), 0.0005
+        ) as geom
+    from by_zip as b
+    inner join places as z on b.zip = z.zip
+    inner join {{ source('reference', 'areas') }} as a on b.area_id = a.area_id
+    -- a ZIP code outside the county is a typing error, so it is left out
+    inner join places as part
+        on
+            (part.zip = z.zip or (b.source = 'loudoun_sheriff' and part.town = z.town))
+            and st_intersects(part.geom, a.geom)
+    group by b.source, b.zip, z.town, z.name, b.today, b.reports, b.by_type, a.geom
 )
 
 select
-    'crime:' || b.source || ':' || b.zip as id,
-    b.source,
-    case when b.source = 'loudoun_sheriff' then z.town else z.name end as name,
-    b.today - 7 as first_day,
-    b.today - 1 as last_day,
-    b.reports,
-    b.by_type,
-    -- inside the department's own county, so two departments never cover the same ground
-    st_simplifypreservetopology(
-        st_collectionextract(st_intersection(st_union(part.geom), a.geom), 3), 0.0005
-    ) as geom
-from by_zip as b
-inner join places as z on b.zip = z.zip
-inner join {{ source('reference', 'areas') }} as a on b.area_id = a.area_id
--- a ZIP code outside the county is a typing error, so it is left out
-inner join places as part
-    on
-        (part.zip = z.zip or (b.source = 'loudoun_sheriff' and part.town = z.town))
-        and st_intersects(part.geom, a.geom)
-group by b.source, b.zip, z.town, z.name, b.today, b.reports, b.by_type, a.geom
+    *,
+    -- the roomiest spot of the area, for its number on the map
+    st_asgeojson((st_maximuminscribedcircle(geom)).center, 5)::jsonb -> 'coordinates' as center
+from shaped

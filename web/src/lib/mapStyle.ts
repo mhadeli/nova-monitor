@@ -1,15 +1,14 @@
-/** Everything MapLibre draws, from the bottom up: base map, areas, dots, names. */
+/** Everything MapLibre draws, from the bottom up: base map, areas, points, names, numbers. */
 
 import { layers as basemap, namedFlavor } from '@protomaps/basemaps';
 import type { Geometry } from 'geojson';
 import type { ExpressionSpecification as Expression, StyleSpecification } from 'maplibre-gl';
-import { CRIMES, dots } from './crime.ts';
+import { count, COUNTED, crimeShown, shades } from './crime.ts';
 import { dataUrl } from './data.ts';
-import { BUILDS, MEASURES, type Key, type Layers, type Measure } from './layers.ts';
+import { AREAS, BUILDS, MEASURES, type Key, type Layers, type Measure } from './layers.ts';
 
 /** The layers a click can hit, from the top down: points, then the areas under them. */
-export const POINTS: Key[] = ['development', 'crime'];
-export const AREAS: Key[] = ['homes'];
+export const POINTS: Key[] = ['development'];
 export const CLICKABLE = [...POINTS, ...AREAS];
 
 // shortcut: map label fonts and icons load from Protomaps' site, copy them to ours if it proves slow
@@ -31,7 +30,7 @@ export interface MapContent {
 	layers: Layers;
 	measure: Measure;
 	dark: boolean;
-	/** the color chosen in a legend. Everything in another color fades. */
+	/** the color chosen in a legend. Everything in another color fades, and crime shows only that type. */
 	highlight: string | null;
 }
 
@@ -55,7 +54,6 @@ export function mapStyle(
 		lowest.color,
 		...steps.flatMap((step) => [step.from, step.color])
 	] as unknown as Expression;
-	const crimeToken: Expression = ['get', 'color'];
 	const buildToken: Expression = [
 		'case',
 		['==', ['get', 'kind'], 'Data center'],
@@ -74,17 +72,17 @@ export function mapStyle(
 		highlight
 			? (['case', ['==', token, highlight], strong, faint] as unknown as Expression)
 			: usual;
-	const dotSize = stress(crimeToken, 1, 1.5, 0.8);
-	// up close a dot would point at a street, so it fades out first
-	const dotOpacity: Expression = [
-		'interpolate',
-		['linear'],
-		['zoom'],
-		13,
-		stress(crimeToken, 1, 1, 0.12),
-		14,
-		0
-	];
+	const crime = crimeShown(highlight);
+	const quiet = highlight && highlight !== crime ? 0.3 : 1;
+	const crimes = (layers.crime?.features ?? []).map((f) => ({ ...f, n: count(f.properties, crime) }));
+	/** a value for areas without reports, and one for each shade */
+	const byCount = <T>(none: T, value: (shade: { opacity: number }, i: number) => T) =>
+		[
+			'step',
+			['get', 'n'],
+			none,
+			...shades(crime).flatMap((shade, i) => [shade.from, value(shade, i)])
+		] as unknown as Expression;
 
 	return {
 		version: 8,
@@ -98,8 +96,32 @@ export function mapStyle(
 					'<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'
 			},
 			areas: { type: 'geojson', data: dataUrl('areas.geojson') },
-			homes: { type: 'geojson', data: layers.homes ?? EMPTY },
-			crime: { type: 'geojson', data: layers.crime ? dots(layers.crime) : EMPTY },
+			homes: { type: 'geojson', promoteId: 'id', data: layers.homes ?? EMPTY },
+			crime: {
+				type: 'geojson',
+				promoteId: 'id',
+				data: {
+					type: 'FeatureCollection',
+					features: crimes.map(({ type, geometry, properties: { id }, n }) => ({
+						type,
+						geometry,
+						properties: { id, n }
+					}))
+				}
+			},
+			'crime-numbers': {
+				type: 'geojson',
+				data: {
+					type: 'FeatureCollection',
+					features: crimes
+						.filter(({ n }) => n)
+						.map(({ type, properties: { center, name }, n }) => ({
+							type,
+							geometry: { type: 'Point', coordinates: center },
+							properties: { n, name }
+						}))
+				}
+			},
 			development: { type: 'geojson', data: layers.development ?? EMPTY },
 			open: {
 				type: 'geojson',
@@ -118,6 +140,34 @@ export function mapStyle(
 					'fill-outline-color': color('paper')
 				}
 			},
+			{
+				id: 'crime',
+				type: 'fill',
+				source: 'crime',
+				paint: {
+					'fill-color': color(crime),
+					'fill-opacity': byCount(0, ({ opacity }) => opacity * quiet),
+					'fill-antialias': false
+				}
+			},
+			{
+				id: 'crime-border', // the palest areas need it to stand out from the base map
+				type: 'line',
+				source: 'crime',
+				paint: {
+					'line-color': color(crime),
+					'line-width': 0.75,
+					'line-opacity': byCount(0, () => 0.9 * quiet)
+				}
+			},
+			{
+				id: 'crime-none',
+				type: 'fill',
+				source: 'areas',
+				filter: ['!', ['in', ['get', 'GEOID'], ['literal', COUNTED]]],
+				layout: { visibility: layers.crime ? 'visible' : 'none' },
+				paint: { 'fill-pattern': `hatch-${theme}`, 'fill-opacity': 0.5 }
+			},
 			...base.slice(roads, labels),
 			{
 				id: 'areas',
@@ -125,6 +175,16 @@ export function mapStyle(
 				source: 'areas',
 				paint: { 'line-color': color('ink'), 'line-width': 1.5, 'line-opacity': 0.55 }
 			},
+			...AREAS.map((source) => ({
+				id: `${source}-hover`,
+				type: 'line' as const,
+				source,
+				paint: {
+					'line-color': color('ink'),
+					'line-width': 2,
+					'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 1, 0] as unknown as Expression
+				}
+			})),
 			{
 				id: 'open',
 				type: 'fill',
@@ -135,31 +195,7 @@ export function mapStyle(
 				id: 'open-outline',
 				type: 'line',
 				source: 'open',
-				paint: { 'line-color': color('accent'), 'line-width': 3 }
-			},
-			{
-				id: 'crime',
-				type: 'circle',
-				source: 'crime',
-				maxzoom: 14,
-				paint: {
-					'circle-color': paint(crimeToken, CRIMES),
-					'circle-radius': [
-						'interpolate',
-						['linear'],
-						['zoom'],
-						8,
-						['*', 1.8, dotSize],
-						10,
-						['*', 3.2, dotSize],
-						13,
-						['*', 6, dotSize]
-					],
-					'circle-opacity': dotOpacity,
-					'circle-stroke-color': color('paper'),
-					'circle-stroke-width': 0.75,
-					'circle-stroke-opacity': dotOpacity
-				}
+				paint: { 'line-color': color('ink'), 'line-width': 3 }
 			},
 			{
 				id: 'development',
@@ -174,7 +210,48 @@ export function mapStyle(
 					'circle-stroke-opacity': stress(buildToken, 1, 1, 0.15)
 				}
 			},
-			...base.slice(labels), // over the dots, which are never exact enough to hide a name
+			...base.slice(labels),
+			{
+				id: 'crime-number',
+				type: 'symbol',
+				source: 'crime-numbers',
+				layout: {
+					// up close there is room for the name too
+					'text-field': [
+						'step',
+						['zoom'],
+						['to-string', ['get', 'n']],
+						11,
+						[
+							'format',
+							['to-string', ['get', 'n']],
+							{},
+							['concat', '\n', ['get', 'name']],
+							{ 'font-scale': 0.6 }
+						]
+					],
+					'text-font': ['Noto Sans Medium'],
+					// a larger number is written larger, and wins where there is no room for both
+					'text-size': [
+						'interpolate',
+						['linear'],
+						['zoom'],
+						8,
+						['interpolate', ['linear'], ['get', 'n'], 1, 10, 30, 14],
+						12,
+						['interpolate', ['linear'], ['get', 'n'], 1, 16, 30, 26]
+					],
+					'symbol-sort-key': ['-', ['get', 'n']],
+					'text-padding': 1
+				},
+				paint: {
+					// in the dark theme the top step is bright, so there the two colors change places
+					'text-color': byCount(color('ink'), (_, i) => color(dark && i === 3 ? 'paper' : 'ink')),
+					'text-halo-color': byCount(color('paper'), (_, i) => color(dark && i === 3 ? crime : 'paper')),
+					'text-halo-width': 1.5,
+					'text-opacity': quiet
+				}
+			},
 			{
 				id: 'open-point',
 				type: 'circle',

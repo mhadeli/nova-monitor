@@ -41,7 +41,7 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 
 The look: a live dashboard. A status bar on top, a map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
 
-- **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first
+- **Layers:** one layer at a time colors the areas, chosen with tabs; points go on top with checkboxes. Each has a legend, age and source. Areas without data are striped, so they don't look like zero
 - **Panels:** one per source, each with its age, totals, and every item with its trend. News leads with the newest; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
 - **Basemap:** nearly white or nearly black so the layers stand out, no points of interest clutter. The map and panels follow the visitor's light or dark theme, with a switch to change it
@@ -199,7 +199,7 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 
 ### Privacy
 
-- Crime is published as counts per area and week. The map spreads its dots evenly over the area, so a dot never marks a place
+- Crime is published as counts per area and week. The map colors the whole area and writes its number on it, so nothing marks a place
 - No names or exact addresses are stored from police data, including in `raw`
 - No accounts, no cookies, cookieless page counts only
 
@@ -351,7 +351,7 @@ nova-monitor/
 - Don't compare crime across counties without explaining differences
 - Don't invent a school score or ranking; show the state's rating and the numbers behind it
 - Don't publish property owner names, even though assessments include them
-- Don't publish names or exact addresses from police data; crime dots are spread evenly over their ZIP code or town
+- Don't publish names or exact addresses from police data; crime is a color and a number for a whole ZIP code or town
 - Don't store addresses that visitors search for
 - Link to news stories instead of copying them
 - Tell people to call 911 in an emergency
