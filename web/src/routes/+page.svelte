@@ -14,6 +14,8 @@
 		Object.fromEntries(PANELS.map(({ key, on }) => [key, on]))
 	);
 	let measure = $state<Measure>('home_value');
+	let side = $state(42); // the sidebar's width, in percent of the window
+	let sideOpen = $state(true);
 	let theme = $state(''); // empty follows the visitor's system
 	const systemDark = new MediaQuery('prefers-color-scheme: dark');
 	const dark = $derived(theme ? theme === 'dark' : systemDark.current);
@@ -77,6 +79,22 @@
 		localStorage.setItem('nova-theme', theme); // last, because it fails if the browser blocks storage
 	}
 
+	/** Up to half the window. Pushed nearly to the edge, the sidebar closes. */
+	function resize(percent: number) {
+		sideOpen = percent > 10;
+		side = Math.min(50, Math.max(20, percent));
+	}
+
+	function drag(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+		resize((1 - event.clientX / innerWidth) * 100);
+	}
+
+	function resizeByKey({ key }: KeyboardEvent) {
+		if (key === 'ArrowLeft') resize(side + 2);
+		if (key === 'ArrowRight') resize(side - 2);
+	}
+
 	onMount(() => {
 		theme = document.documentElement.style.colorScheme; // set in app.html
 		refresh();
@@ -111,10 +129,18 @@
 			{/if}
 		</p>
 		<p class="time">{time}</p>
-		<button class="theme" onclick={switchTheme}>{dark ? 'Light mode' : 'Dark mode'}</button>
+		<button
+			class="toggle"
+			aria-expanded={sideOpen}
+			aria-controls="sidebar"
+			onclick={() => (sideOpen = !sideOpen)}
+		>
+			{sideOpen ? 'Hide sidebar' : 'Show sidebar'}
+		</button>
+		<button onclick={switchTheme}>{dark ? 'Light mode' : 'Dark mode'}</button>
 	</header>
 
-	<main>
+	<main class={{ closed: !sideOpen }} style:--side="{side}%">
 		<div class="map">
 			<!-- loaded separately, so the panels never wait for the map -->
 			{#await import('#lib/Map.svelte') then { default: Map }}
@@ -123,7 +149,24 @@
 			<LayerList bind:shown bind:measure />
 		</div>
 
-		<div class="panels">
+		<!-- a separator that moves is a control, so it takes focus and keys -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+		<div
+			class="divider"
+			role="separator"
+			tabindex="0"
+			aria-label="Resize the sidebar"
+			aria-controls="sidebar"
+			aria-orientation="vertical"
+			aria-valuemin={0}
+			aria-valuemax={50}
+			aria-valuenow={sideOpen ? Math.round(side) : 0}
+			onpointerdown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+			onpointermove={drag}
+			onkeydown={resizeByKey}
+		></div>
+
+		<div class="panels" id="sidebar">
 			{#each PANELS as { key, title } (key)}
 				<Panel
 					{key}
@@ -183,7 +226,7 @@
 		font-size: var(--text-small);
 	}
 
-	.theme {
+	header button {
 		padding: 2px var(--space-2);
 		border: 1px solid var(--rule);
 		border-radius: 4px;
@@ -192,7 +235,7 @@
 		cursor: pointer;
 	}
 
-	.theme:hover {
+	header button:hover {
 		background: var(--accent-wash);
 	}
 
@@ -204,7 +247,7 @@
 
 	main {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 42%;
+		grid-template-columns: minmax(0, 1fr) max(300px, var(--side));
 		min-height: 0;
 	}
 
@@ -216,18 +259,49 @@
 		color: var(--ink);
 	}
 
-	.panels {
+	/* over the empty left edge of the panels */
+	.divider {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		place-items: center;
+		grid-area: 1 / 2;
+		z-index: 1;
+		width: var(--space-2);
+		cursor: col-resize;
+		touch-action: none;
+		user-select: none;
+	}
+
+	.divider::before {
+		content: '';
+		width: 3px;
+		height: 40px;
+		border-radius: 2px;
+		background: var(--ink-soft);
+	}
+
+	.divider:is(:hover, :active, :focus-visible)::before {
+		height: 100%;
+		background: var(--accent);
+	}
+
+	.panels {
+		grid-area: 1 / 2;
+		display: grid;
+		/* two columns when they fit, never three */
+		grid-template-columns: repeat(auto-fit, minmax(max(260px, 40%), 1fr));
 		grid-auto-rows: minmax(230px, 1fr);
 		gap: var(--space-2);
 		overflow-y: auto;
 		padding: var(--space-2);
 	}
 
-	@media (max-width: 1339px) {
-		.panels {
-			grid-template-columns: minmax(0, 1fr);
+	@media (min-width: 901px) {
+		.closed {
+			grid-template-columns: minmax(0, 1fr) var(--space-2); /* the divider stays, to pull it open */
+		}
+
+		.closed .panels {
+			display: none;
 		}
 	}
 
@@ -239,11 +313,17 @@
 			height: auto;
 		}
 
+		.toggle,
+		.divider {
+			display: none;
+		}
+
 		.map {
 			height: 60dvh;
 		}
 
 		.panels {
+			grid-template-columns: minmax(0, 1fr);
 			grid-auto-rows: auto;
 			overflow: visible;
 		}

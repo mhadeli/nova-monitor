@@ -192,3 +192,40 @@ test('the theme button wins over the system setting and is remembered', async ({
 	await page.getByRole('button', { name: 'Light mode' }).click();
 	expect(await background()).toBe(light);
 });
+
+test('the sidebar can be resized up to half the window, closed and opened again', async ({ page }) => {
+	await open(page, {});
+	const { width, height } = page.viewportSize()!;
+	const sidebar = page.locator('#sidebar');
+	const divider = page.getByRole('separator', { name: 'Resize the sidebar' });
+	if (width <= 900) {
+		await expect(divider).toBeHidden(); // there the panels are under the map, not beside it
+		return;
+	}
+	const size = async () => (await sidebar.boundingBox())!.width;
+	const drag = async (x: number) => {
+		const box = (await divider.boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, height / 2);
+		await page.mouse.down();
+		await page.mouse.move(x, height / 2, { steps: 5 });
+		await page.mouse.up();
+	};
+
+	await drag(100);
+	expect(await size()).toBe(width / 2);
+	await drag(width - 400);
+	expect(Math.round(await size())).toBe(400);
+	await divider.press('ArrowLeft');
+	expect(await size()).toBeGreaterThan(400);
+
+	const before = await size();
+	await page.getByRole('button', { name: 'Hide sidebar' }).click();
+	await expect(sidebar).toBeHidden();
+	await page.getByRole('button', { name: 'Show sidebar' }).click();
+	expect(await size()).toBe(before);
+
+	await drag(width - 20);
+	await expect(sidebar).toBeHidden();
+	await drag(width - 500);
+	await expect(sidebar).toBeVisible();
+});
