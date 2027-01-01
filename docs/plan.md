@@ -44,7 +44,7 @@ The look: a live dashboard. A status bar on top, a dark map as the main piece wi
 - **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first
 - **Panels:** one per source, each with its age, totals, and every item with its trend. News leads with the newest; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
-- **Basemap:** always dark so the layers stand out, no points of interest clutter. Panels follow the visitor's light or dark theme
+- **Basemap:** always dark so the layers stand out, no points of interest clutter. Panels follow the visitor's light or dark theme, with a button to switch
 - **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark
 - **Type:** one family (Inter), tabular numerals for all numbers
 - **Numbers:** always with unit, date and source link; a sparkline beside every metric

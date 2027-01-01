@@ -174,3 +174,21 @@ test('home values switch to rents', async ({ page }) => {
 	await expect(homes).toContainText('$2,500');
 	await expect(homes).toContainText('Rents, November 2026');
 });
+
+test('the theme button wins over the system setting and is remembered', async ({ page }) => {
+	await open(page, {});
+	const background = () =>
+		page.locator('header').first().evaluate((element) => getComputedStyle(element).backgroundColor);
+	const light = await background();
+	await page.getByRole('button', { name: 'Dark mode' }).click();
+	const dark = await background();
+	expect(dark).not.toBe(light);
+
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible();
+	expect(await background()).toBe(dark);
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.getByRole('button', { name: 'Light mode' }).click();
+	expect(await background()).toBe(light);
+});
