@@ -11,6 +11,8 @@
 		failed,
 		now,
 		measure,
+		highlight,
+		onhighlight,
 		onchoose,
 		children
 	}: {
@@ -21,6 +23,9 @@
 		failed: boolean | undefined;
 		now: Date;
 		measure: Measure;
+		/** the color that stands out on the map */
+		highlight: string | null;
+		onhighlight: (color: string) => void;
 		onchoose: (id: string) => void;
 		/** controls, above the list */
 		children?: Snippet;
@@ -33,7 +38,7 @@
 
 {#snippet line({ name, note, value, trend }: Row)}
 	<span class="name">
-		{name}
+		<span class="title">{name}</span>
 		{#if note}<small>{note}</small>{/if}
 	</span>
 	{#if trend && trend.length > 1}
@@ -60,14 +65,22 @@
 			{#if bars.length}
 				<ul class="bars">
 					{#each bars as [type, count] (type)}
+						{const color = $derived(crimeColor(type))}
 						<li>
-							<span>{type}</span>
-							<span
-								class="bar"
-								style:width="{(count / most) * 100}%"
-								style:--color="var(--{crimeColor(type)})"
-							></span>
-							<span class="count">{count}</span>
+							<button
+								class={['type', highlight && highlight !== color && 'faint']}
+								aria-pressed={highlight === color}
+								title="Highlight on the map"
+								onclick={() => onhighlight(color)}
+							>
+								<span>{type}</span>
+								<span
+									class="bar"
+									style:width="{(count / most) * 100}%"
+									style:--color="var(--{color})"
+								></span>
+								<span class="count">{count}</span>
+							</button>
 						</li>
 					{/each}
 				</ul>
@@ -169,11 +182,32 @@
 		padding: var(--space-2) 0;
 	}
 
-	.bars li {
+	.type {
 		display: grid;
 		grid-template-columns: 8.5rem 1fr 2rem;
 		align-items: center;
-		min-height: 20px;
+		width: calc(100% + 12px);
+		min-height: 24px;
+		margin: 0 -6px;
+		padding: 0 6px;
+		border: 0;
+		border-radius: 4px;
+		background: none;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.type:hover,
+	.type[aria-pressed='true'] {
+		background: var(--accent-wash);
+	}
+
+	.type[aria-pressed='true'] {
+		font-weight: 600;
+	}
+
+	.faint {
+		opacity: 0.5;
 	}
 
 	.bar {
@@ -228,6 +262,15 @@
 	.name {
 		flex: 1;
 		min-width: 0;
+	}
+
+	/* some zoning cases are described in a whole paragraph. The pop-up has all of it. */
+	.title {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
 	}
 
 	small {
