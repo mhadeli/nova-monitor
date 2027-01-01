@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { getLayer } from '#lib/data.ts';
 	import { age } from '#lib/describe.ts';
 	import LayerList from '#lib/LayerList.svelte';
@@ -13,6 +14,9 @@
 		Object.fromEntries(PANELS.map(({ key, on }) => [key, on]))
 	);
 	let measure = $state<Measure>('home_value');
+	let theme = $state(''); // empty follows the visitor's system
+	const systemDark = new MediaQuery('prefers-color-scheme: dark');
+	const dark = $derived(theme ? theme === 'dark' : systemDark.current);
 	let loaded = $state.raw<Layers>({});
 	let failed = $state<{ [K in Key]?: boolean }>({});
 	let chosen = $state.raw<{ key: Key; id: string } | null>(null);
@@ -67,7 +71,14 @@
 		chosen = { key, id };
 	}
 
+	function switchTheme() {
+		theme = dark ? 'light' : 'dark';
+		document.documentElement.style.colorScheme = theme;
+		localStorage.setItem('nova-theme', theme); // last, because it fails if the browser blocks storage
+	}
+
 	onMount(() => {
+		theme = document.documentElement.style.colorScheme; // set in app.html
 		refresh();
 		tick();
 		const timers = [
@@ -100,6 +111,7 @@
 			{/if}
 		</p>
 		<p class="time">{time}</p>
+		<button class="theme" onclick={switchTheme}>{dark ? 'Light mode' : 'Dark mode'}</button>
 	</header>
 
 	<main>
@@ -169,6 +181,19 @@
 		margin-left: auto;
 		color: var(--ink-soft);
 		font-size: var(--text-small);
+	}
+
+	.theme {
+		padding: 2px var(--space-2);
+		border: 1px solid var(--rule);
+		border-radius: 4px;
+		background: none;
+		font-size: var(--text-tiny);
+		cursor: pointer;
+	}
+
+	.theme:hover {
+		background: var(--accent-wash);
 	}
 
 	footer {

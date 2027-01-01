@@ -4,6 +4,10 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="light dark" />
+		<script>
+			// the theme chosen last time, set before anything is drawn so the page doesn't flash
+			document.documentElement.style.colorScheme = localStorage.getItem('nova-theme') ?? '';
+		</script>
 		%sveltekit.head%
 	</head>
 	<body>
