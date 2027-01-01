@@ -41,10 +41,10 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 
 The look: a live dashboard. A status bar on top, a map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
 
-- **Layers:** one layer at a time colors the areas, chosen with tabs; points go on top with checkboxes. Each has a legend, age and source. Areas without data are striped, so they don't look like zero
+- **Layers:** each has a checkbox, legend, age and source. Crime and homes color the same areas, so when both are on, homes keep the color and crime becomes numbered badges. Areas without data are striped, so they don't look like zero
 - **Panels:** one per source, each with its age, totals, and every item with its trend. News leads with the newest; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
-- **Basemap:** nearly white or nearly black so the layers stand out, no points of interest clutter. The map and panels follow the visitor's light or dark theme, with a switch to change it
+- **Basemap:** all of Maryland, DC and Delaware with the near parts of Virginia and West Virginia, and no panning past it; nearly white or nearly black so the layers stand out, no points of interest clutter. The map and panels follow the visitor's light or dark theme, with a switch to change it
 - **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark. Choosing a color in a legend makes it stand out on the map
 - **Type:** one family (Inter), tabular numerals for all numbers
 - **Numbers:** always with unit, date and source link; a sparkline beside every metric

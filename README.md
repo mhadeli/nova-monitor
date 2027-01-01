@@ -70,7 +70,7 @@ You need [Docker](https://docs.docker.com/get-docker/), [uv](https://docs.astral
 ```
 cp .env.example .env
 make setup       # install, start the database, load boundaries
-make basemap     # download the background map, about 65 MB
+make basemap     # download the background map, about 125 MB
 make update      # fetch and publish every source once
 make web         # http://localhost:5173
 ```
@@ -107,7 +107,7 @@ make web         # http://localhost:5173
 - Cities and towns with their own police are not in the county numbers, such as Fairfax City, Herndon, Vienna, Manassas and Leesburg.
 - The counties can't be compared. Fairfax and Prince William publish a row per offense. Loudoun publishes a written daily report that doesn't list everything and often names only the town.
 - Warrants, drunk driving, trespassing and similar minor offenses are left out.
-- Names and addresses are never stored. The police don't publish exact places, so the map colors each whole ZIP code or town and writes its number of reports on it. Places with more people get more reports, so a stronger color doesn't mean less safe.
+- Names and addresses are never stored. The police don't publish exact places, so the map colors each whole ZIP code or town and writes its number of reports on it. When homes color the same places, the number sits on a badge instead. A 0 means the department published nothing for that place. Places with more people get more reports, so a stronger color doesn't mean less safe.
 
 **News**
 - Only headlines with a link, from the outlets listed in `pipelines/connectors/gdelt.py`. GDELT misses some stories and often turns requests away for a while.

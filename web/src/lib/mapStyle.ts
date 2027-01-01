@@ -3,7 +3,7 @@
 import { layers as basemap, namedFlavor } from '@protomaps/basemaps';
 import type { Geometry } from 'geojson';
 import type { ExpressionSpecification as Expression, StyleSpecification } from 'maplibre-gl';
-import { count, COUNTED, crimeShown, shades } from './crime.ts';
+import { count, COUNTED, crimeShown, levelOf, shades } from './crime.ts';
 import { dataUrl } from './data.ts';
 import { AREAS, BUILDS, MEASURES, type Key, type Layers, type Measure } from './layers.ts';
 
@@ -15,14 +15,49 @@ export const CLICKABLE = [...POINTS, ...AREAS];
 const ASSETS = 'https://protomaps.github.io/basemaps-assets';
 const EMPTY = { type: 'FeatureCollection' as const, features: [] };
 
-// Our layers carry the color, so the map under them is nearly white or nearly black. The names are
-// stronger than the themes' own, which are too faint once a layer is under them. Wide maps reach past
-// the edge of our base map file, so the background looks like land.
+// Our layers carry the color, so the map under them is quiet: pale gray or nearly black. Land, roads,
+// state lines and names are still stronger than the themes' own, or the places around us look empty.
 const light = namedFlavor('white');
 const dark = namedFlavor('dark');
 const FLAVORS = {
-	white: { ...light, water: '#d5e4ec', city_label: '#33393c', subplace_label: '#5a6266' },
-	dark: { ...dark, background: dark.earth, city_label: '#d3d8da', subplace_label: '#a3acb0' }
+	white: {
+		...light,
+		background: '#f3f4f2',
+		earth: '#f3f4f2',
+		water: '#cbdde7',
+		park_a: '#e6ede3',
+		park_b: '#e6ede3',
+		wood_a: '#e9eee6',
+		wood_b: '#e9eee6',
+		scrub_a: '#edf0ea',
+		scrub_b: '#edf0ea',
+		hospital: '#eceeec',
+		industrial: '#eceeec',
+		school: '#eceeec',
+		aerodrome: '#eceeec',
+		military: '#eceeec',
+		zoo: '#eceeec',
+		buildings: '#e2e5e4',
+		highway: '#cdd3d5',
+		major: '#d8dddf',
+		link: '#d8dddf',
+		minor_a: '#e1e5e6',
+		minor_b: '#e6e9e9',
+		boundaries: '#7f898d',
+		state_label: '#7c868a',
+		city_label: '#33393c',
+		subplace_label: '#5a6266',
+		roads_label_major: '#737c80',
+		roads_label_minor: '#8b9498'
+	},
+	dark: {
+		...dark,
+		background: dark.earth,
+		boundaries: '#7b8496',
+		state_label: '#7d868b',
+		city_label: '#d3d8da',
+		subplace_label: '#a3acb0'
+	}
 };
 
 export interface MapContent {
@@ -32,10 +67,12 @@ export interface MapContent {
 	dark: boolean;
 	/** the color chosen in a legend. Everything in another color fades, and crime shows only that type. */
 	highlight: string | null;
+	/** the step of the crime legend that stands out, from 0 */
+	level: number | null;
 }
 
 export function mapStyle(
-	{ layers, measure, dark, highlight }: MapContent,
+	{ layers, measure, dark, highlight, level }: MapContent,
 	/** the shape of the item whose pop-up is open */
 	open: Geometry | undefined,
 	/** turns the name of a token in tokens.css into its color */
@@ -43,6 +80,11 @@ export function mapStyle(
 ): StyleSpecification {
 	const theme = dark ? 'dark' : 'white';
 	const base = basemap('basemap', FLAVORS[theme], { lang: 'en' }).filter(({ id }) => id !== 'pois');
+	// state lines heavier than county lines
+	const lines = base.find(({ id }) => id === 'boundaries');
+	if (lines?.type === 'line') {
+		lines.paint = { ...lines.paint, 'line-width': ['case', ['<=', ['get', 'kind_detail'], 4], 1.25, 0.4] };
+	}
 	const roads = base.findIndex(({ id }) => id.startsWith('roads_tunnels'));
 	const labels = base.findIndex(({ type }) => type === 'symbol');
 
@@ -67,21 +109,22 @@ export function mapStyle(
 			...tokens.flatMap((item) => [item.color, color(item.color)]),
 			color('ink')
 		] as unknown as Expression;
+	const crime = crimeShown(highlight);
 	/** one value as usual, another for what is highlighted, and another for everything else */
 	const stress = (token: Expression, usual: number, strong: number, faint: number) =>
-		highlight
+		highlight && highlight !== crime // a type of crime is a choice within its own layer
 			? (['case', ['==', token, highlight], strong, faint] as unknown as Expression)
 			: usual;
-	const crime = crimeShown(highlight);
 	const quiet = highlight && highlight !== crime ? 0.3 : 1;
+	// Homes need the same areas for their own color, so then crime is a badge on each
+	const badges = Boolean(layers.homes);
 	const crimes = (layers.crime?.features ?? []).map((f) => ({ ...f, n: count(f.properties, crime) }));
-	/** a value for areas without reports, and one for each shade */
-	const byCount = <T>(none: T, value: (shade: { opacity: number }, i: number) => T) =>
+	/** a value for each shade */
+	const byCount = <T>(value: (opacity: number, i: number) => T) =>
 		[
 			'step',
 			['get', 'n'],
-			none,
-			...shades(crime).flatMap((shade, i) => [shade.from, value(shade, i)])
+			...shades(crime).flatMap(({ from, opacity }, i) => (i ? [from, value(opacity, i)] : [value(opacity, i)]))
 		] as unknown as Expression;
 
 	return {
@@ -114,7 +157,7 @@ export function mapStyle(
 				data: {
 					type: 'FeatureCollection',
 					features: crimes
-						.filter(({ n }) => n)
+						.filter(({ n }) => (level === null ? n : levelOf(n, crime) === level))
 						.map(({ type, properties: { center, name }, n }) => ({
 							type,
 							geometry: { type: 'Point', coordinates: center },
@@ -145,8 +188,12 @@ export function mapStyle(
 				type: 'fill',
 				source: 'crime',
 				paint: {
-					'fill-color': color(crime),
-					'fill-opacity': byCount(0, ({ opacity }) => opacity * quiet),
+					'fill-color': byCount((_, i) => color(i ? crime : 'ink-soft')),
+					'fill-opacity': byCount((opacity, i) => {
+						if (badges) return 0;
+						if (level === null) return opacity * quiet;
+						return level === i ? Math.max(opacity, 0.3) : opacity * 0.15;
+					}),
 					'fill-antialias': false
 				}
 			},
@@ -155,9 +202,13 @@ export function mapStyle(
 				type: 'line',
 				source: 'crime',
 				paint: {
-					'line-color': color(crime),
-					'line-width': 0.75,
-					'line-opacity': byCount(0, () => 0.9 * quiet)
+					'line-color': byCount((_, i) => color(level === i ? 'ink' : i ? crime : 'ink-soft')),
+					'line-width': byCount((_, i) => (level === i ? 1.5 : 0.75)),
+					'line-opacity': byCount((_, i) => {
+						if (level === i) return 1;
+						if (badges) return 0;
+						return (i ? 0.9 : 0.4) * (level === null ? quiet : 0.3);
+					})
 				}
 			},
 			{
@@ -165,8 +216,8 @@ export function mapStyle(
 				type: 'fill',
 				source: 'areas',
 				filter: ['!', ['in', ['get', 'GEOID'], ['literal', COUNTED]]],
-				layout: { visibility: layers.crime ? 'visible' : 'none' },
-				paint: { 'fill-pattern': `hatch-${theme}`, 'fill-opacity': 0.5 }
+				layout: { visibility: layers.crime && !badges ? 'visible' : 'none' },
+				paint: { 'fill-pattern': `hatch ${theme}`, 'fill-opacity': 0.5 }
 			},
 			...base.slice(roads, labels),
 			{
@@ -216,40 +267,47 @@ export function mapStyle(
 				type: 'symbol',
 				source: 'crime-numbers',
 				layout: {
+					// drawn by Map.svelte
+					...(badges && { 'icon-image': byCount((opacity) => `badge ${crime} ${opacity} ${theme}`) }),
 					// up close there is room for the name too
-					'text-field': [
-						'step',
-						['zoom'],
-						['to-string', ['get', 'n']],
-						11,
-						[
-							'format',
-							['to-string', ['get', 'n']],
-							{},
-							['concat', '\n', ['get', 'name']],
-							{ 'font-scale': 0.6 }
-						]
-					],
+					'text-field': badges
+						? ['to-string', ['get', 'n']]
+						: [
+								'step',
+								['zoom'],
+								['to-string', ['get', 'n']],
+								11,
+								[
+									'format',
+									['to-string', ['get', 'n']],
+									{},
+									['concat', '\n', ['get', 'name']],
+									{ 'font-scale': 0.6 }
+								]
+							],
 					'text-font': ['Noto Sans Medium'],
 					// a larger number is written larger, and wins where there is no room for both
-					'text-size': [
-						'interpolate',
-						['linear'],
-						['zoom'],
-						8,
-						['interpolate', ['linear'], ['get', 'n'], 1, 10, 30, 14],
-						12,
-						['interpolate', ['linear'], ['get', 'n'], 1, 16, 30, 26]
-					],
+					'text-size': badges
+						? 12
+						: [
+								'interpolate',
+								['linear'],
+								['zoom'],
+								8,
+								['interpolate', ['linear'], ['get', 'n'], 1, 10, 30, 14],
+								12,
+								['interpolate', ['linear'], ['get', 'n'], 1, 16, 30, 26]
+							],
 					'symbol-sort-key': ['-', ['get', 'n']],
 					'text-padding': 1
 				},
 				paint: {
 					// in the dark theme the top step is bright, so there the two colors change places
-					'text-color': byCount(color('ink'), (_, i) => color(dark && i === 3 ? 'paper' : 'ink')),
-					'text-halo-color': byCount(color('paper'), (_, i) => color(dark && i === 3 ? crime : 'paper')),
-					'text-halo-width': 1.5,
-					'text-opacity': quiet
+					'text-color': byCount((_, i) => color(dark && i === 4 ? 'paper' : 'ink')),
+					'text-halo-color': byCount((_, i) => color(dark && i === 4 ? crime : 'paper')),
+					'text-halo-width': badges ? 0 : 1.5,
+					'text-opacity': quiet,
+					'icon-opacity': quiet
 				}
 			},
 			{

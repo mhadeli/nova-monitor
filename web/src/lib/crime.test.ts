@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALL_CRIME, count, crimeShown, shades, totals } from './crime.ts';
+import { ALL_CRIME, count, crimeShown, levelOf, shades, totals } from './crime.ts';
 import type { Crime, Layer } from './layers.ts';
 
 const area = (by_type: [string, number][]) =>
@@ -27,8 +27,9 @@ test('only a crime color changes what the crime map shows', () => {
 });
 
 test('shades say which numbers they stand for, and get stronger', () => {
-	assert.deepEqual(shades(ALL_CRIME).map(({ label }) => label), ['1–4', '5–9', '10–19', '20+']);
-	assert.deepEqual(shades('crime-1').map(({ label }) => label), ['1', '2–4', '5–9', '10+']);
+	assert.deepEqual(shades(ALL_CRIME).map(({ label }) => label), ['0', '1–4', '5–9', '10–19', '20+']);
+	assert.deepEqual(shades('crime-1').map(({ label }) => label), ['0', '1', '2–4', '5–9', '10+']);
 	const strengths = shades(ALL_CRIME).map(({ opacity }) => opacity);
 	assert.deepEqual(strengths, strengths.toSorted());
+	assert.deepEqual([0, 1, 4, 5, 39].map((n) => levelOf(n, ALL_CRIME)), [0, 1, 1, 2, 4]);
 });

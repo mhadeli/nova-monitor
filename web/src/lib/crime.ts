@@ -43,10 +43,14 @@ export const count = ({ reports, by_type }: Crime, color: string) =>
 
 /** More reports, stronger color. One type has fewer reports than all together, so its steps are smaller. */
 export function shades(color: string): { from: number; label: string; opacity: number }[] {
-	const starts = color === ALL_CRIME ? [1, 5, 10, 20] : [1, 2, 5, 10];
+	const starts = color === ALL_CRIME ? [0, 1, 5, 10, 20] : [0, 1, 2, 5, 10];
 	return starts.map((from, i) => {
 		const to = starts[i + 1] - 1;
-		const label = i === 3 ? `${from}+` : to === from ? `${from}` : `${from}–${to}`;
-		return { from, label, opacity: [0.22, 0.45, 0.68, 0.92][i] };
+		const label = i === 4 ? `${from}+` : to === from ? `${from}` : `${from}–${to}`;
+		return { from, label, opacity: [0, 0.22, 0.45, 0.68, 0.92][i] };
 	});
 }
+
+/** Which of its shades a number gets. */
+export const levelOf = (n: number, color: string) =>
+	shades(color).findLastIndex(({ from }) => n >= from);

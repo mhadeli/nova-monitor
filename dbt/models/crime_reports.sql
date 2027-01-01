@@ -16,9 +16,9 @@ with metrics as (
 ),
 
 latest as (
-    select source, max(period) as today
+    select source, area_id, max(period) as today
     from metrics
-    group by source
+    group by source, area_id
 ),
 
 by_type as (
@@ -57,6 +57,35 @@ places as (
     from {{ source('reference', 'zips') }}
 ),
 
+-- Places without reports are a 0, not a gap. Under 1 km2 is only the edge of a neighbor's ZIP code.
+counted as (
+    select * from by_zip
+    union all
+    select
+        l.source,
+        l.area_id,
+        min(p.zip) as zip,
+        l.today,
+        0 as reports,
+        '[]'::jsonb as by_type
+    from latest as l
+    inner join {{ source('reference', 'areas') }} as a on l.area_id = a.area_id
+    inner join places as p
+        on
+            st_intersects(p.geom, a.geom)
+            and st_area(st_intersection(p.geom, a.geom)::geography) > 1000000
+    where not exists (
+        select 1
+        from by_zip as b
+        inner join places as named on b.zip = named.zip
+        where
+            b.source = l.source
+            and (named.zip = p.zip or (l.source = 'loudoun_sheriff' and named.town = p.town))
+    )
+    group by
+        l.source, l.area_id, l.today, case when l.source = 'loudoun_sheriff' then p.town else p.zip end
+),
+
 shaped as (
     select
         'crime:' || b.source || ':' || b.zip as id,
@@ -70,7 +99,7 @@ shaped as (
         st_simplifypreservetopology(
             st_collectionextract(st_intersection(st_union(part.geom), a.geom), 3), 0.0005
         ) as geom
-    from by_zip as b
+    from counted as b
     inner join places as z on b.zip = z.zip
     inner join {{ source('reference', 'areas') }} as a on b.area_id = a.area_id
     -- a ZIP code outside the county is a typing error, so it is left out

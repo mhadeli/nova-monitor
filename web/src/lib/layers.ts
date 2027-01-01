@@ -89,7 +89,7 @@ export const PANELS: { key: Key; title: string; on?: boolean }[] = [
 	{ key: 'development', title: 'New development', on: false }
 ];
 
-/** These color the same ZIP codes, so the map shows one at a time. */
+/** These have a shape to outline. The others are points, or whole counties. */
 export const AREAS: Key[] = ['crime', 'homes'];
 
 /** The home layer shows one of these at a time. Colors are names of tokens in tokens.css. */

@@ -96,7 +96,7 @@ async function open(page: Page, files: Record<string, object>) {
 	await page.goto('/');
 }
 
-const tab = (page: Page, name: string) => page.getByRole('radio', { name });
+const layerBox = (page: Page, name: string) => page.getByRole('checkbox', { name });
 /** On phones the layer list starts closed, because it covers the map. */
 const toggleLayers = async (page: Page) => {
 	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
@@ -111,15 +111,15 @@ test('every source has a panel, and choosing a line shows it on the map', async 
 	await expect(page.getByText(/^3 reports in 7 days/)).toBeVisible();
 
 	await toggleLayers(page);
-	await expect(tab(page, 'Crime')).toBeChecked();
-	await choose(page, /20175 Leesburg/); // homes and crime color the same places, so they take turns
+	await expect(layerBox(page, 'Crime reports')).toBeChecked();
+	await expect(layerBox(page, 'Homes')).not.toBeChecked();
+	await choose(page, /20175 Leesburg/);
 	await expect(popup(page)).toContainText('Typical home value');
-	await expect(tab(page, 'Homes')).toBeChecked();
-	await choose(page, /22152 Springfield/);
-	await expect(popup(page)).toContainText('3 reports');
-	await expect(tab(page, 'Crime')).toBeChecked();
+	await expect(layerBox(page, 'Homes')).toBeChecked();
+	await expect(layerBox(page, 'Crime reports')).toBeChecked(); // both can be on
 
-	await tab(page, 'Crime').press('ArrowRight'); // by keyboard, because on phones the pop-up is over it
+	await layerBox(page, 'Homes').focus(); // by keyboard, because on phones the pop-up is over it
+	await page.keyboard.press('Space');
 	await expect(popup(page)).toHaveCount(0);
 	await expect(page.getByRole('button', { name: /22152 Springfield/ })).toBeVisible();
 });
@@ -147,7 +147,7 @@ test('a pop-up shows details and the source, fully on screen', async ({ page }) 
 test('clicking the map lists everything at that spot', async ({ page }) => {
 	await open(page, { development: layer(3, [project]), homes: layer(3, [home]) });
 	await toggleLayers(page);
-	await tab(page, 'Homes').check();
+	await layerBox(page, 'Homes').check();
 	await toggleLayers(page);
 	await choose(page, /Fifty townhouses/); // brings the ring, inside the home area, into view
 	await expect(popup(page).getByRole('link', { name: 'Open the case' })).toBeVisible();
@@ -214,16 +214,26 @@ test('choosing a type of crime shows only that, and choosing it again undoes it'
 	const theft = page.getByRole('region', { name: 'Crime reports' }).getByRole('button', { name: 'Theft' });
 	await theft.click();
 	await expect(theft).toHaveAttribute('aria-pressed', 'true');
-	expect(await look()).not.toBe(normal);
+	const theftOnly = await look();
+	expect(theftOnly).not.toBe(normal);
 
 	await toggleLayers(page);
 	const legend = (name: string) => page.locator('.layers').getByRole('button', { name, exact: true });
 	await expect(legend('Theft')).toHaveAttribute('aria-pressed', 'true'); // the two go together
-	await expect(page.locator('.ramp')).toContainText('10+'); // one type has smaller steps
+	// one type has smaller steps, and each can be highlighted
+	const step = (name: string) => page.getByRole('button', { name: `${name} reports`, exact: true });
+	await step('0').click();
+	await expect(step('0')).toHaveAttribute('aria-pressed', 'true');
+	await step('10+').click();
+	await expect(step('0')).toHaveAttribute('aria-pressed', 'false');
 	await legend('Theft').click();
 	await expect(theft).toHaveAttribute('aria-pressed', 'false');
 	await expect(legend('All types')).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.locator('.ramp')).toContainText('20+');
+	await expect(step('20+')).toHaveAttribute('aria-pressed', 'false'); // the steps changed, so none is chosen
+
+	const all = await look();
+	await step('1–4').click();
+	expect(await look()).not.toBe(all);
 });
 
 test('the mouse shows the name and number of an area', async ({ page, hasTouch }) => {
@@ -234,7 +244,7 @@ test('the mouse shows the name and number of an area', async ({ page, hasTouch }
 	const box = (await popup(page).boundingBox())!;
 	await popup(page).getByRole('button', { name: 'Close popup' }).click();
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height + 10);
-	await expect(page.locator('main .map .hint')).toHaveText('22152 Springfield3 reports');
+	await expect(page.locator('main .map .hint')).toHaveText('22152 Springfield 3 reports');
 	await page.mouse.move(5, 5);
 	await expect(page.locator('main .map .hint')).toHaveCount(0);
 });

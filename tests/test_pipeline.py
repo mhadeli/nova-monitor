@@ -96,7 +96,10 @@ def test_a_source_is_due_when_its_time_has_passed_or_it_failed(db):
 
 def test_crime_covers_the_last_7_full_days(run_job, sample, tmp_path, db):
     assert run_job(fairfax_police, sample("fairfax_police")).success
-    [zip_code] = [f["properties"] for f in published(tmp_path, "crime")["features"]]
+    areas = [f["properties"] for f in published(tmp_path, "crime")["features"]]
+    [zip_code] = [area for area in areas if area["reports"]]
+    assert "22060 Fort Belvoir" in {area["name"] for area in areas}, "no reports is a 0, not a gap"
+    assert "22203 Arlington" not in {area["name"] for area in areas}, "only its edge is in Fairfax"
     assert (zip_code["first_day"], zip_code["last_day"]) == ("2026-12-21", "2026-12-27")
     assert zip_code["reports"] == 5, "today is not over, so it is not counted"
     assert zip_code["by_type"][0] == ["Theft", 2]
@@ -104,8 +107,8 @@ def test_crime_covers_the_last_7_full_days(run_job, sample, tmp_path, db):
     # a report the police remove from their file goes away here too
     kept = [line for line in sample("fairfax_police").splitlines() if "13B" not in line]
     run_job(fairfax_police, "\n".join(kept))
-    again = published(tmp_path, "crime")["features"][0]["properties"]
-    assert again["reports"] == 4
+    again = [f["properties"]["reports"] for f in published(tmp_path, "crime")["features"]]
+    assert sum(again) == 4
 
 
 def test_crime_departments_share_one_layer(run_job, sample, tmp_path, db):
