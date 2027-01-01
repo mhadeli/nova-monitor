@@ -48,7 +48,7 @@ The look: a live dashboard. A status bar on top, a dark map as the main piece wi
 - **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark
 - **Type:** one family (Inter), tabular numerals for all numbers
 - **Numbers:** always with unit, date and source link; a sparkline beside every metric
-- **Layout:** 8px spacing grid; on phones the map comes first and the panels follow under it
+- **Layout:** 8px spacing grid; the sidebar of panels can be resized up to half the window, or closed; on phones the map comes first and the panels follow under it
 - **States:** every layer has loading, empty, stale and failed states designed up front
 - **Motion:** only to show change (a new alert fades in); respects reduced-motion
 - **Access:** WCAG AA contrast, keyboard use for everything outside the map canvas, a text list alternative for each map layer

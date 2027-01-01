@@ -31,8 +31,14 @@ export function mapStyle(
 	/** turns the name of a token in tokens.css into its color */
 	color: (token: string) => string
 ): StyleSpecification {
-	// the theme's own names are too faint once a layer is under them
-	const flavor = { ...namedFlavor('dark'), city_label: '#d3d8da', subplace_label: '#a3acb0' };
+	const theme = namedFlavor('dark');
+	const flavor = {
+		...theme,
+		background: theme.earth, // wide maps reach past the edge of our base map file
+		// the theme's own names are too faint once a layer is under them
+		city_label: '#d3d8da',
+		subplace_label: '#a3acb0'
+	};
 	const base = basemap('basemap', flavor, { lang: 'en' }).filter(({ id }) => id !== 'pois');
 	const roads = base.findIndex(({ id }) => id.startsWith('roads_tunnels'));
 	const labels = base.findIndex(({ type }) => type === 'symbol');
