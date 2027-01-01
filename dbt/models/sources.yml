@@ -31,3 +31,15 @@ sources:
     schema: raw
     tables:
       - name: metrics
+  - name: realtor
+    schema: raw
+    tables:
+      - name: metrics
+  - name: fairfax_zoning
+    schema: raw
+    tables:
+      - name: events
+  - name: loudoun_data_centers
+    schema: raw
+    tables:
+      - name: events

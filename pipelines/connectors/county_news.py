@@ -1,4 +1,4 @@
-"""Announcements that Fairfax County Police and Loudoun County publish as RSS feeds."""
+"""Announcements that local police and governments publish as RSS feeds."""
 
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
@@ -12,6 +12,10 @@ FEEDS = {
     "https://www.loudoun.gov/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml": (
         "Loudoun County",
         "51107",
+    ),
+    "https://www.fallschurchva.gov/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml": (
+        "City of Falls Church",
+        "51610",
     ),
 }
 

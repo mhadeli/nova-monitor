@@ -55,7 +55,7 @@ gdelt:
   min_rows: 1
 
 county_news:
-  name: Fairfax County Police and Loudoun County
+  name: Fairfax County Police, Loudoun County and Falls Church
   url: https://fcpdnews.org/
   license: Official announcements, shown as headlines with a link
   tables: [events]
@@ -77,3 +77,39 @@ zillow:
   every_hours: 168
   stale_after_minutes: 14400  # 10 days
   min_rows: 1000
+
+realtor:
+  name: Realtor.com Economic Research
+  url: https://www.realtor.com/research/data/
+  license: Free to use with attribution and a link to Realtor.com
+  tables: [metrics]
+  model: home_values
+  layer: homes
+  cron: "30 9 * * 1"
+  every_hours: 168
+  stale_after_minutes: 14400
+  min_rows: 1000
+
+fairfax_zoning:
+  name: Fairfax County zoning cases
+  url: https://plus.fairfaxcounty.gov/
+  license: Fairfax County public data, provided as is
+  tables: [events]
+  model: development
+  layer: development
+  cron: "40 7 * * *"
+  every_hours: 24
+  stale_after_minutes: 2880
+  min_rows: 10
+
+loudoun_data_centers:
+  name: Loudoun County data centers
+  url: https://www.loudoun.gov/datacenters
+  license: Loudoun County public data, provided as is
+  tables: [events]
+  model: development
+  layer: development
+  cron: "50 7 * * *"  # changes a few times a year, but its layer is as old as its oldest source
+  every_hours: 24
+  stale_after_minutes: 2880
+  min_rows: 10

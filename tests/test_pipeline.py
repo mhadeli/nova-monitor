@@ -11,9 +11,12 @@ from pipelines import runner
 from pipelines.connectors import (
     county_news,
     fairfax_police,
+    fairfax_zoning,
     gdelt,
+    loudoun_data_centers,
     loudoun_sheriff,
     prince_william_police,
+    realtor,
     zillow,
 )
 from pipelines.due import due
@@ -86,7 +89,8 @@ def test_a_source_is_due_when_its_time_has_passed_or_it_failed(db):
     ran("loudoun_sheriff", 20)
     ran("prince_william_police", 30)
     ran("prince_william_police", 0.1, ok=False)
-    ran("zillow", 0)
+    for source in ("zillow", "realtor", "fairfax_zoning", "loudoun_data_centers"):
+        ran(source, 0)
     assert due(NOW) == ["fairfax_police", "prince_william_police", "gdelt"]
 
 
@@ -124,6 +128,7 @@ def test_crime_departments_share_one_layer(run_job, sample, tmp_path, db):
     assert ("loudoun_sheriff", "Leesburg") in names
     assert ("prince_william_police", "22193 Woodbridge") in names
     assert ("fairfax_police", "22152 Springfield") in names
+    assert all("Polygon" in f["geometry"]["type"] for f in layer["features"]), "the whole area"
 
 
 def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):
@@ -141,6 +146,30 @@ def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):
     assert springfield["properties"]["trend"][-1] == round(now)
     assert springfield["properties"]["rent_trend"][-1] == springfield["properties"]["rent"]
     assert "Polygon" in springfield["geometry"]["type"]
+
+
+def test_homes_for_sale_join_the_home_values(run_job, sample, tmp_path):
+    assert run_job(zillow, sample("zillow")).success
+    homes = [f["properties"] for f in published(tmp_path, "homes")["features"]]
+    assert all(home["for_sale"] is None for home in homes), "values don't wait for listings"
+    assert run_job(realtor, sample("realtor")).success
+    layer = published(tmp_path, "homes")
+    assert set(layer["sources"]) == {"zillow", "realtor"}
+    homes = {f["properties"]["id"]: f["properties"] for f in layer["features"]}
+    [listed] = [row for row in sample("realtor") if row["postal_code"] == "22152"]
+    assert homes["homes:22152"]["for_sale"] == int(listed["active_listing_count"])
+    assert homes["homes:22152"]["listed_month"] == "2026-11-01"
+
+
+def test_development_drops_cases_the_county_no_longer_lists(run_job, sample, tmp_path):
+    cases = sample("fairfax_zoning")
+    assert run_job(fairfax_zoning, cases).success
+    assert run_job(loudoun_data_centers, sample("loudoun_data_centers")).success
+    features = published(tmp_path, "development")["features"]
+    assert len(features) == 4
+    assert all(f["geometry"]["type"] == "Point" and f["properties"]["place"] for f in features)
+    assert run_job(fairfax_zoning, {"features": cases["features"][:1]}).success
+    assert len(published(tmp_path, "development")["features"]) == 3
 
 
 def test_news_is_recent_and_shown_once(run_job, sample, tmp_path):
@@ -186,5 +215,9 @@ def test_county_news_is_published_with_its_link(run_job, sample, tmp_path):
     raw = {url: re.sub(r"(?<=<pubDate>)[^<]+", today, feed) for url, feed in raw.items()}
     assert run_job(county_news, raw).success
     updates = [f["properties"] for f in published(tmp_path, "official")["features"]]
-    assert {u["outlet"] for u in updates} == {"Fairfax County Police", "Loudoun County"}
+    assert {u["outlet"] for u in updates} == {
+        "Fairfax County Police",
+        "Loudoun County",
+        "City of Falls Church",
+    }
     assert all(u["source_url"].startswith("https://") for u in updates)
