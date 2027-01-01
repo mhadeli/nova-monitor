@@ -35,7 +35,26 @@ const home = {
 		trend: [690000, 700000],
 		rent: 2500,
 		rent_change: 3,
-		rent_trend: [2400, 2500]
+		rent_trend: [2400, 2500],
+		listed_month: '2026-11-01',
+		for_sale: 115,
+		asking_price: 499720,
+		days_on_market: 38
+	}
+};
+
+const project = {
+	geometry: { type: 'Point', coordinates: [-77.4, 38.9] },
+	properties: {
+		id: 'fairfax_zoning:1',
+		title: 'Fifty townhouses on Example Lane',
+		kind: 'Rezoning',
+		status: 'In review',
+		place: '20171 Herndon',
+		as_of: '2026-12-18',
+		planned: null,
+		built: null,
+		source_url: 'https://example.com/case'
 	}
 };
 
@@ -52,7 +71,7 @@ const story = {
 };
 
 const crime = {
-	geometry: { type: 'Point', coordinates: [-77.3, 38.8] },
+	geometry: { type: 'Polygon', coordinates: square(0.05) },
 	properties: {
 		id: 'crime:test:22152',
 		source: 'test',
@@ -67,10 +86,10 @@ const crime = {
 	}
 };
 
-/** Serve this data and nothing else: no base map, no outside requests. */
+/** Serve this data and nothing else: no base map, no outside requests. Federal offices are `current`. */
 async function open(page: Page, files: Record<string, object>) {
-	await page.route(/\/data\/|protomaps/, (route) => {
-		const name = route.request().url().match(/(\w+)\.geojson/)?.[1] ?? '';
+	await page.route(/\/data\/|protomaps|opm\.gov/, (route) => {
+		const name = route.request().url().match(/(\w+)\.(geo)?json/)?.[1] ?? '';
 		return files[name] ? route.fulfill({ json: files[name] }) : route.fulfill({ status: 404 });
 	});
 	await page.goto('/');
@@ -83,11 +102,7 @@ const choose = (page: Page, name: RegExp) => page.getByRole('button', { name }).
 
 test('every source has a panel, and choosing a line shows it on the map', async ({ page }) => {
 	await open(page, { crime: layer(3, [crime]), homes: layer(3, [home]) });
-	await expect(page.getByRole('region', { name: 'Home values and rents' })).toBeVisible();
-	// the map is dark even when the page is light, so their text colors differ
-	const ink = (selector: string) =>
-		page.locator(selector).evaluate((element) => getComputedStyle(element).color);
-	expect(await ink('.layers')).not.toBe(await ink('h1'));
+	await expect(page.getByRole('region', { name: 'Homes' })).toBeVisible();
 	await expect(page.getByText(/^3 reports in 7 days/)).toBeVisible();
 
 	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
@@ -122,18 +137,17 @@ test('a pop-up shows details and the source, fully on screen', async ({ page }) 
 });
 
 test('clicking the map lists everything at that spot', async ({ page }) => {
-	const inside = { ...crime, geometry: { type: 'Point', coordinates: [-77.4, 38.9] } };
-	await open(page, { crime: layer(3, [inside]), homes: layer(3, [home]) });
-	await choose(page, /22152 Springfield/); // brings the dots, inside the home area, into view
-	await expect(popup(page)).toBeVisible();
+	await open(page, { development: layer(3, [project]), homes: layer(3, [home]) });
+	await choose(page, /Fifty townhouses/); // brings the ring, inside the home area, into view
+	await expect(popup(page).getByRole('link', { name: 'Open the case' })).toBeVisible();
 	await page.waitForTimeout(800); // the map slides to fit the pop-up
-	// the pop-up points at the dots, so just under its tip is a known place to click
+	// the pop-up points at the ring, so just under its tip is a known place to click
 	const box = (await popup(page).boundingBox())!;
 	await popup(page).getByRole('button', { name: 'Close popup' }).click();
 	await page.mouse.click(box.x + box.width / 2, box.y + box.height);
 
 	await expect(popup(page)).toContainText('1 of 2 here');
-	await expect(popup(page)).toContainText('22152 Springfield');
+	await expect(popup(page)).toContainText('In review');
 	await popup(page).getByRole('button', { name: 'Next' }).click();
 	await expect(popup(page)).toContainText('Typical home value');
 });
@@ -141,12 +155,12 @@ test('clicking the map lists everything at that spot', async ({ page }) => {
 test('says so when data is old', async ({ page }) => {
 	await open(page, { news: layer(45, [story]), homes: layer(3, [home]) });
 	await expect(page.getByText(/Not updated since/)).toBeVisible();
-	await expect(page.getByText('3 of 4 sources out of date')).toBeVisible(); // two have no file
+	await expect(page.getByText('4 of 5 sources out of date')).toBeVisible(); // three have no file
 });
 
 test('one source failing does not hide the other', async ({ page }) => {
 	await open(page, { news: layer(3, [story]) });
-	const homes = page.getByRole('region', { name: 'Home values and rents' });
+	const homes = page.getByRole('region', { name: 'Homes' });
 	await expect(homes).toContainText("Couldn't load this. Trying again every 5 minutes.");
 	await expect(page.getByText('1 headline from the last 7 days')).toBeVisible();
 });
@@ -166,31 +180,90 @@ test('choosing a headline shows its place on the map, and a small link opens the
 	);
 });
 
-test('home values switch to rents', async ({ page }) => {
+test('home values switch to rents, then to homes for sale', async ({ page }) => {
 	await open(page, { homes: layer(3, [home]) });
-	const homes = page.getByRole('region', { name: 'Home values and rents' });
+	const homes = page.getByRole('region', { name: 'Homes' });
 	await expect(homes).toContainText('$700,000');
 	await homes.getByRole('button', { name: 'Rents' }).click();
 	await expect(homes).toContainText('$2,500');
 	await expect(homes).toContainText('Rents, November 2026');
+	await homes.getByRole('button', { name: 'For sale' }).click();
+	await expect(homes).toContainText('115 homes');
+	await expect(homes).toContainText('Asking $499,720');
 });
 
-test('the theme button wins over the system setting and is remembered', async ({ page }) => {
+test('choosing a color makes it stand out on the map, and choosing it again undoes it', async ({
+	page
+}) => {
+	await open(page, { crime: layer(3, [crime]) });
+	const map = page.getByRole('region', { name: 'Map of Northern Virginia' });
+	const look = async () => {
+		await page.waitForTimeout(800); // colors fade in
+		return (await map.screenshot()).toString('base64');
+	};
+	const normal = await look();
+	const theft = page.getByRole('region', { name: 'Crime reports' }).getByRole('button', { name: 'Theft' });
+	await theft.click();
+	await expect(theft).toHaveAttribute('aria-pressed', 'true');
+	expect(await look()).not.toBe(normal);
+
+	if (page.viewportSize()!.width <= 900) await page.getByText('Layers', { exact: true }).click();
+	const legend = page.locator('.layers').getByRole('button', { name: 'Theft', exact: true });
+	await expect(legend).toHaveAttribute('aria-pressed', 'true'); // the two go together
+	await legend.click();
+	await expect(theft).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the page says if federal offices are open, and nothing when it cannot know', async ({ page }) => {
+	await open(page, { operatingstatus: { StatusSummary: 'Closed', AppliesTo: 'January 4, 2027' } });
+	await expect(page.getByText('Federal offices: Closed, January 4')).toBeVisible();
+	await page.unrouteAll();
 	await open(page, {});
-	const background = () =>
-		page.locator('header').first().evaluate((element) => getComputedStyle(element).backgroundColor);
-	const light = await background();
-	await page.getByRole('button', { name: 'Dark mode' }).click();
-	const dark = await background();
+	await expect(page.getByText(/sources out of date/)).toBeVisible();
+	await expect(page.getByText('Federal offices')).toHaveCount(0);
+});
+
+test('the theme switch wins over the system setting, is remembered, and includes the map', async ({
+	page
+}) => {
+	await open(page, {});
+	const theme = page.getByRole('switch', { name: 'Dark mode' });
+	const background = (selector: string) =>
+		page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundColor);
+	const light = await background('header');
+	await theme.click();
+	await expect(theme).toBeChecked();
+	const dark = await background('header');
 	expect(dark).not.toBe(light);
+	expect(await background('main .map')).toBe(dark);
 
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible();
-	expect(await background()).toBe(dark);
+	await expect(theme).toBeChecked();
+	expect(await background('header')).toBe(dark);
 
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await page.getByRole('button', { name: 'Light mode' }).click();
-	expect(await background()).toBe(light);
+	await theme.click();
+	expect(await background('header')).toBe(light);
+});
+
+test('the theme switch can be swiped on a phone', async ({ page, hasTouch }) => {
+	test.skip(!hasTouch, 'needs a touch screen');
+	await open(page, {});
+	const theme = page.getByRole('switch', { name: 'Dark mode' });
+	const box = (await theme.boundingBox())!;
+	const cdp = await page.context().newCDPSession(page);
+	const swipe = async (from: number, to: number) => {
+		const point = (x: number) => [{ x: box.x + x, y: box.y + box.height / 2 }];
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(from) });
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(to) });
+		await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	};
+	await swipe(12, 48);
+	await expect(theme).toBeChecked();
+	await swipe(12, 48); // it is already on that side
+	await expect(theme).toBeChecked();
+	await swipe(48, 12);
+	await expect(theme).not.toBeChecked();
 });
 
 test('the sidebar can be resized up to half the window, closed and opened again', async ({ page }) => {
@@ -219,9 +292,11 @@ test('the sidebar can be resized up to half the window, closed and opened again'
 	expect(await size()).toBeGreaterThan(400);
 
 	const before = await size();
-	await page.getByRole('button', { name: 'Hide sidebar' }).click();
+	await page.getByRole('button', { name: 'Hide news and data' }).click();
 	await expect(sidebar).toBeHidden();
-	await page.getByRole('button', { name: 'Show sidebar' }).click();
+	const tab = page.getByRole('button', { name: 'Show News & data' });
+	await expect(tab).toContainText('News & data'); // a visible sign that there is more
+	await tab.click();
 	expect(await size()).toBe(before);
 
 	await drag(width - 20);

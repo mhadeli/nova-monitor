@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { getLayer } from '#lib/data.ts';
+	import { getLayer, getOffices } from '#lib/data.ts';
 	import { age } from '#lib/describe.ts';
 	import LayerList from '#lib/LayerList.svelte';
 	import { PANELS, type Key, type Layer, type Layers, type Measure } from '#lib/layers.ts';
 	import MeasureButtons from '#lib/MeasureButtons.svelte';
 	import Panel from '#lib/Panel.svelte';
+	import ThemeSwitch from '#lib/ThemeSwitch.svelte';
 
 	let now = $state(new Date());
 	let time = $state(''); // empty until the page runs, because the HTML is built ahead of time
@@ -14,6 +15,8 @@
 		Object.fromEntries(PANELS.map(({ key, on }) => [key, on]))
 	);
 	let measure = $state<Measure>('home_value');
+	let highlight = $state<string | null>(null); // the color chosen in a legend
+	let offices = $state.raw<Awaited<ReturnType<typeof getOffices>>>();
 	let side = $state(42); // the sidebar's width, in percent of the window
 	let sideOpen = $state(true);
 	let theme = $state(''); // empty follows the visitor's system
@@ -25,7 +28,7 @@
 
 	const layers = $derived<Layers>({
 		...loaded,
-		// not every ZIP code has a rent
+		// not every ZIP code has a rent or listings
 		homes: loaded.homes && {
 			...loaded.homes,
 			features: loaded.homes.features.filter(({ properties }) => properties[measure])
@@ -52,8 +55,12 @@
 		}
 	}
 
-	async function refresh() {
-		await Promise.all(PANELS.map(({ key }) => load(key)));
+	function refresh() {
+		for (const { key } of PANELS) load(key);
+		getOffices().then(
+			(answer) => (offices = answer),
+			() => (offices = undefined) // no answer is better than an old one
+		);
 	}
 
 	function tick() {
@@ -66,6 +73,13 @@
 			minute: '2-digit',
 			second: '2-digit'
 		});
+	}
+
+	/** Make one color stand out, or go back to normal if it already does. */
+	function pick(color: string, key?: Key) {
+		highlight = highlight === color ? null : color;
+		if (key) shown[key] = true;
+		if (highlight) scrollTo({ top: 0 }); // on phones the map may be scrolled out of view
 	}
 
 	function choose(key: Key, id: string) {
@@ -112,7 +126,7 @@
 	<title>NoVA Monitor: Northern Virginia on one screen</title>
 	<meta
 		name="description"
-		content="Local news, police and county news, crime reports and home values for Northern Virginia on one screen, with a source for everything."
+		content="Local news, police and county news, crime reports, homes and new development for Northern Virginia on one screen, with a source for everything."
 	/>
 </svelte:head>
 
@@ -128,25 +142,30 @@
 				All {PANELS.length} sources up to date
 			{/if}
 		</p>
+		{#if offices}
+			<p class="offices">
+				<a href="https://www.opm.gov/policy-data-oversight/snow-dismissal-procedures/current-status/"
+					>Federal offices</a
+				>: <strong>{offices.status}</strong>, {offices.day}
+			</p>
+		{/if}
 		<p class="time">{time}</p>
-		<button
-			class="toggle"
-			aria-expanded={sideOpen}
-			aria-controls="sidebar"
-			onclick={() => (sideOpen = !sideOpen)}
-		>
-			{sideOpen ? 'Hide sidebar' : 'Show sidebar'}
-		</button>
-		<button onclick={switchTheme}>{dark ? 'Light mode' : 'Dark mode'}</button>
+		<ThemeSwitch {dark} onswitch={switchTheme} />
 	</header>
 
 	<main class={{ closed: !sideOpen }} style:--side="{side}%">
 		<div class="map">
 			<!-- loaded separately, so the panels never wait for the map -->
 			{#await import('#lib/Map.svelte') then { default: Map }}
-				<Map layers={visible} {measure} {now} bind:chosen />
+				<Map layers={visible} {measure} {dark} {highlight} {now} bind:chosen />
 			{/await}
-			<LayerList bind:shown bind:measure />
+			<LayerList
+				bind:shown
+				bind:measure
+				{highlight}
+				onhighlight={pick}
+				onhide={() => (highlight = null)}
+			/>
 		</div>
 
 		<!-- a separator that moves is a control, so it takes focus and keys -->
@@ -166,6 +185,20 @@
 			onkeydown={resizeByKey}
 		></div>
 
+		<button
+			class="tab"
+			aria-expanded={sideOpen}
+			aria-controls="sidebar"
+			aria-label={sideOpen ? 'Hide news and data' : 'Show News & data'}
+			title={sideOpen ? 'Hide news and data' : undefined}
+			onclick={() => (sideOpen = !sideOpen)}
+		>
+			<svg viewBox="0 0 8 12" width="8" height="12" aria-hidden="true">
+				<path d={sideOpen ? 'M2 1l5 5-5 5' : 'M6 1 1 6l5 5'} />
+			</svg>
+			{#if !sideOpen}News &amp; data{/if}
+		</button>
+
 		<div class="panels" id="sidebar">
 			{#each PANELS as { key, title } (key)}
 				<Panel
@@ -175,6 +208,8 @@
 					failed={failed[key]}
 					{now}
 					{measure}
+					{highlight}
+					onhighlight={(color) => pick(color, key)}
 					onchoose={(id) => choose(key, id)}
 				>
 					{#if key === 'homes'}<MeasureButtons bind:measure />{/if}
@@ -205,7 +240,7 @@
 	header {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		gap: 0 var(--space-3);
 		border-bottom: 1px solid var(--rule);
 	}
@@ -216,27 +251,19 @@
 		letter-spacing: -0.02em;
 	}
 
-	.status {
+	.status,
+	.offices {
 		font-size: var(--text-small);
+	}
+
+	.offices a {
+		color: inherit;
 	}
 
 	.time {
 		margin-left: auto;
 		color: var(--ink-soft);
 		font-size: var(--text-small);
-	}
-
-	header button {
-		padding: 2px var(--space-2);
-		border: 1px solid var(--rule);
-		border-radius: 4px;
-		background: none;
-		font-size: var(--text-tiny);
-		cursor: pointer;
-	}
-
-	header button:hover {
-		background: var(--accent-wash);
 	}
 
 	footer {
@@ -251,10 +278,8 @@
 		min-height: 0;
 	}
 
-	/* The map and everything on it is dark in both themes. */
 	.map {
 		position: relative;
-		color-scheme: dark;
 		background: var(--paper);
 		color: var(--ink);
 	}
@@ -289,10 +314,53 @@
 		display: grid;
 		/* two columns when they fit, never three */
 		grid-template-columns: repeat(auto-fit, minmax(max(260px, 40%), 1fr));
-		grid-auto-rows: minmax(230px, 1fr);
+		grid-auto-rows: minmax(300px, 1fr);
 		gap: var(--space-2);
 		overflow-y: auto;
 		padding: var(--space-2);
+	}
+
+	/* an odd one at the end takes the whole row */
+	.panels > :global(section:last-child:nth-child(odd)) {
+		grid-column: 1 / -1;
+	}
+
+	/* On the map's edge, next to what it hides. It stays when the sidebar is gone. */
+	.tab {
+		grid-area: 1 / 2;
+		place-self: center start;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: 18px 5px;
+		border: 1px solid var(--rule);
+		border-right: 0;
+		border-radius: 8px 0 0 8px;
+		background: var(--paper);
+		box-shadow: -2px 0 8px rgb(0 0 0 / 0.2);
+		font-size: var(--text-small);
+		font-weight: 600;
+		writing-mode: vertical-rl;
+		cursor: pointer;
+		translate: -100%;
+	}
+
+	.closed .tab {
+		padding: 14px 8px;
+		border-color: var(--accent);
+	}
+
+	.tab:hover {
+		background: var(--accent-wash);
+	}
+
+	.tab path {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	@media (min-width: 901px) {
@@ -313,7 +381,7 @@
 			height: auto;
 		}
 
-		.toggle,
+		.tab,
 		.divider {
 			display: none;
 		}
