@@ -23,7 +23,10 @@ export function summary(key: Key, layer: Layer, measure: Measure): string {
 	}
 	if (key === 'news') return `${plural(count, 'headline')} from the last 7 days`;
 	if (key === 'official') return `${plural(count, 'announcement')} from the last 14 days`;
-	return `${MEASURES[measure].label}, ${month((first as Home).month)}`;
+	if (key === 'development') {
+		return `${plural(count, 'project')}: larger zoning cases in Fairfax County from the last year, and data centers planned in Loudoun County`;
+	}
+	return `${MEASURES[measure].label}, ${month((first as Home)[MEASURES[measure].month]!)}`;
 }
 
 /** One item as a line in its panel. */
@@ -45,9 +48,18 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 		}
 		case 'homes': {
 			const p = item.properties;
+			if (measure === 'for_sale') {
+				const note = `Asking ${dollars(p.asking_price ?? 0)} · ${p.days_on_market} days on the market`;
+				return { name: p.name, note, value: plural(p.for_sale ?? 0, 'home') };
+			}
 			return measure === 'rent'
 				? { name: p.name, note: yearly(p.rent_change), value: dollars(p.rent ?? 0), trend: p.rent_trend }
 				: { name: p.name, note: yearly(p.home_value_change), value: dollars(p.home_value), trend: p.trend };
+		}
+		case 'development': {
+			const { title, kind, place, status, planned } = item.properties;
+			const value = planned ? plural(planned, 'building') : '';
+			return { name: title, note: `${kind} · ${place} · ${status}`, value };
 		}
 		case 'news':
 		case 'official': {
@@ -58,10 +70,12 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 	}
 }
 
-/** The newest stories come first. Everything else is by name, so no place is ranked. */
+/** The newest stories and zoning cases come first. Everything else is by name, so no place is ranked. */
 export function sorted(layer: Layer, key: Key): Item[] {
 	const order = ({ key, properties }: Item) => {
 		if (key === 'news' || key === 'official') return -Date.parse(properties.observed_at);
+		// data centers have no filing date, so they follow the cases
+		if (key === 'development' && !properties.planned) return -Date.parse(properties.as_of);
 		return 0;
 	};
 	return layer.features
