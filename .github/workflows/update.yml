@@ -1,8 +1,8 @@
 # Fetches the sources, builds the site and puts both on GitHub Pages.
 #
 # Every hour it fetches the sources that are due (every_hours in pipelines/sources.yaml), so one that
-# was missed or failed gets another try an hour later. Started by hand, it fetches all of them.
-# A merge to main starts it too, to publish the new version of the site.
+# was missed or failed gets another try an hour later. Started by hand or by a merge to main, it
+# fetches all of them, so a new version of the site never meets files an older version wrote.
 name: Update the site
 
 on:
@@ -60,7 +60,7 @@ jobs:
 
       - name: Fetch and publish
         env:
-          ALL: ${{ github.event_name == 'workflow_dispatch' }}
+          ALL: ${{ github.event_name != 'schedule' }}
         run: |
           due=$(uv run --env-file .env python -m pipelines.due)
           if [ "$ALL" = true ]; then

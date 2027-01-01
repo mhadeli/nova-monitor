@@ -5,9 +5,12 @@ import pytest
 from pipelines.connectors import (
     county_news,
     fairfax_police,
+    fairfax_zoning,
     gdelt,
+    loudoun_data_centers,
     loudoun_sheriff,
     prince_william_police,
+    realtor,
     zillow,
 )
 
@@ -99,7 +102,48 @@ def test_headlines_are_readable(raw, tidy):
     assert gdelt.tidy_title(raw) == tidy
 
 
-def test_county_news_reads_both_feeds(sample):
+def test_county_news_reads_every_feed(sample):
     news = county_news.parse(sample("county_news"))
-    assert {n.raw["outlet"] for n in news} == {"Fairfax County Police", "Loudoun County"}
+    assert {n.raw["outlet"] for n in news} == {
+        "Fairfax County Police",
+        "Loudoun County",
+        "City of Falls Church",
+    }
     assert all(n.title and n.observed_at.tzinfo for n in news)
+
+
+def test_realtor_skips_empty_numbers(sample):
+    raw = sample("realtor")
+    assert {str(m.period) for m in realtor.parse(raw)} == {"2026-11-01"}
+    assert len(realtor.parse(raw)) == 9
+    raw[0]["median_days_on_market"] = ""
+    assert len(realtor.parse(raw)) == 8
+
+
+def test_zoning_leaves_out_withdrawn_cases_and_applicants(sample):
+    raw = sample("fairfax_zoning")
+    cases = fairfax_zoning.parse(raw)
+    assert [(c.raw["kind"], c.raw["status"]) for c in cases] == [
+        ("Rezoning", "In review"),
+        ("Special exception", "At the Planning Commission"),
+    ]
+    assert "APPLICANT" not in fairfax_zoning.FIELDS
+
+
+def test_data_centers_count_buildings(sample):
+    projects = loudoun_data_centers.parse(sample("loudoun_data_centers"))
+    assert len(projects) == 2
+    assert all(p.raw["planned"] > 0 and p.raw["built"] >= 0 for p in projects)
+
+
+@pytest.mark.parametrize(
+    ("raw", "tidy"),
+    [
+        ("TECH PARK AT DULLES", "Tech Park at Dulles"),
+        ("YONDR-TARRING", "Yondr-Tarring"),
+        ("ST. JOHN'S LOT 2", "St. John's Lot 2"),
+        ("CIT GUILFORD DRIVE LLC", "CIT Guilford Drive LLC"),
+    ],
+)
+def test_data_center_names_are_readable(raw, tidy):
+    assert loudoun_data_centers.tidy_name(raw) == tidy

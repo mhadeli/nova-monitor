@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { crimeColor } from './crime.ts';
-	import { ago, day, dollars, plural, yearly } from './format.ts';
+	import { ago, day, dollars, month, plural, yearly } from './format.ts';
 	import type { Item, Layer } from './layers.ts';
 
 	let { item, layer, now }: { item: Item; layer: Layer; now: Date } = $props();
@@ -25,8 +25,8 @@
 	<h3>{crime.name}</h3>
 	<p class="figure">{plural(crime.reports, 'report')}</p>
 	<p class="soft">
-		{day(crime.first_day)} to {day(crime.last_day)}, for the whole area. The dots don't show where
-		they happened.
+		{day(crime.first_day)} to {day(crime.last_day)}, for the whole outlined area. The dots are spread
+		evenly over it, because the police don't publish where each one happened.
 	</p>
 	<table>
 		<tbody>
@@ -57,9 +57,41 @@
 					<td><strong>{dollars(home.rent)}</strong> a month<br />{yearly(home.rent_change)}</td>
 				</tr>
 			{/if}
+			{#if home.for_sale}
+				<tr>
+					<th scope="row">For sale in {month(home.listed_month!)}</th>
+					<td>
+						<strong>{plural(home.for_sale, 'home')}</strong><br />
+						typically {dollars(home.asking_price ?? 0)},<br />{home.days_on_market} days on the market
+					</td>
+				</tr>
+			{/if}
 		</tbody>
 	</table>
-	<p class="source soft">Estimates by <a href={source.url}>{source.name}</a></p>
+	<p class="source soft">
+		Estimates and listings by
+		{#each Object.values(layer.sources) as { name, url }, i (url)}
+			{i ? ' and ' : ''}<a href={url}>{name}</a>
+		{/each}
+	</p>
+{:else if item.key === 'development'}
+	{const project = $derived(item.properties)}
+	<h3>{project.title}</h3>
+	<p class="soft">{project.kind} · {project.place}</p>
+	<p><strong>{project.status}</strong></p>
+	{#if project.planned}
+		<p>
+			{plural(project.planned, 'building')} planned, {project.built} built so far, as of
+			{month(project.as_of)}.
+		</p>
+	{:else}
+		<p>Filed in {month(project.as_of)}. A case is a request, so it may change or be refused.</p>
+	{/if}
+	<p class="source soft">
+		<a href={project.source_url} target="_blank" rel="noopener">
+			{project.planned ? "The county's data center page" : 'Open the case'}
+		</a>
+	</p>
 {:else}
 	{const story = $derived(item.properties)}
 	<h3>{story.title}</h3>

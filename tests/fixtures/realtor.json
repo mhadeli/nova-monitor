@@ -1,0 +1,26 @@
+[
+ {
+  "month_date_yyyymm": "202611",
+  "postal_code": "23220",
+  "zip_name": "richmond, va",
+  "active_listing_count": "69",
+  "median_listing_price": "456225.0",
+  "median_days_on_market": "50.0"
+ },
+ {
+  "month_date_yyyymm": "202611",
+  "postal_code": "20105",
+  "zip_name": "aldie, va",
+  "active_listing_count": "49",
+  "median_listing_price": "739000.0",
+  "median_days_on_market": "45.0"
+ },
+ {
+  "month_date_yyyymm": "202611",
+  "postal_code": "22152",
+  "zip_name": "springfield, va",
+  "active_listing_count": "46",
+  "median_listing_price": "621173.0",
+  "median_days_on_market": "44.0"
+ }
+]

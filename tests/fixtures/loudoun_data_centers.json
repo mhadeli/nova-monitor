@@ -1,0 +1,95 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": 136,
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.47744,
+       38.98537
+      ],
+      [
+       -77.47704,
+       38.98572
+      ],
+      [
+       -77.47835,
+       38.98674
+      ],
+      [
+       -77.47948,
+       38.98584
+      ],
+      [
+       -77.47806,
+       38.98484
+      ],
+      [
+       -77.47744,
+       38.98537
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 136,
+    "DCP_PARENT_PROJECT_NAME": "MERCURE BUSINESS PARK LOT 22",
+    "DCP_PARENT_PLAN_STATUS": "In Review",
+    "DCP_PROPOSED_BUILDING_COUNT": 1,
+    "DCP_EXISTING_BUILDING_COUNT": 0,
+    "DCP_AS_OF_DATE": 1788235200000
+   }
+  },
+  {
+   "type": "Feature",
+   "id": 6,
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.42303,
+       39.02576
+      ],
+      [
+       -77.4232,
+       39.0279
+      ],
+      [
+       -77.4232,
+       39.02793
+      ],
+      [
+       -77.42509,
+       39.02759
+      ],
+      [
+       -77.42489,
+       39.02542
+      ],
+      [
+       -77.42413,
+       39.02556
+      ],
+      [
+       -77.42303,
+       39.02576
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "OBJECTID": 6,
+    "DCP_PARENT_PROJECT_NAME": "THAYER ROAD",
+    "DCP_PARENT_PLAN_STATUS": "Approved",
+    "DCP_PROPOSED_BUILDING_COUNT": 1,
+    "DCP_EXISTING_BUILDING_COUNT": 0,
+    "DCP_AS_OF_DATE": 1788235200000
+   }
+  }
+ ]
+}

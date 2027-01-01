@@ -15,6 +15,7 @@
 <style>
 	.measures {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-1);
 		padding: var(--space-1) 0;
 	}

@@ -14,6 +14,8 @@
 	let {
 		layers,
 		measure,
+		dark,
+		highlight,
 		now,
 		chosen = $bindable()
 	}: MapContent & {
@@ -35,11 +37,7 @@
 	let index = $state(0);
 	const hit = $derived(hits[index]);
 	const item = $derived(hit && find(layers, hit.key, hit.id));
-	/** News is drawn only while it is open: most stories cover a whole county or more. */
-	const story = $derived(
-		item?.key === 'news' || item?.key === 'official' ? item.geometry : undefined
-	);
-	const style = () => mapStyle({ layers, measure }, hit?.id, story, token);
+	const style = () => mapStyle({ layers, measure, dark, highlight }, item?.geometry, token);
 
 	onMount(() => {
 		maplibre.setWorkerUrl(workerUrl);
@@ -62,9 +60,6 @@
 			created.on('click', (event) => show(under(event.point), event.lngLat));
 			created.on('mousemove', (event) => {
 				created!.getCanvas().style.cursor = under(event.point).length ? 'pointer' : '';
-			});
-			created.setMissingStyleImageResolver((id) => {
-				if (id.startsWith('crime-')) created!.addImage(id, dot(token(id)), { pixelRatio: 2 });
 			});
 			created.once('style.load', () => (map = created));
 		} catch {
@@ -149,17 +144,6 @@
 		return { top: 24, left: wide ? 280 : 24, right: 48, bottom: 32 };
 	}
 
-	function dot(color: string): ImageData {
-		const context = new OffscreenCanvas(18, 18).getContext('2d')!;
-		context.arc(9, 9, 7, 0, 2 * Math.PI);
-		context.fillStyle = color;
-		context.fill();
-		context.lineWidth = 2;
-		context.strokeStyle = token('paper');
-		context.stroke();
-		return context.getImageData(0, 0, 18, 18);
-	}
-
 	function token(name: string): string {
 		// read through a real property, because light-dark() is only resolved there
 		container.style.color = `var(--${name})`;
@@ -167,7 +151,7 @@
 	}
 </script>
 
-<div class="map" bind:this={container} role="region" aria-label="Map of Northern Virginia"></div>
+<div class={['map', dark && 'dark']} bind:this={container} role="region" aria-label="Map of Northern Virginia"></div>
 {#if failed}
 	<p class="failed">This browser can't draw the map. Everything on it is in the panels.</p>
 {/if}
@@ -277,7 +261,7 @@
 		color: inherit;
 	}
 
-	.map :global(.maplibregl-ctrl-group) {
+	.map.dark :global(.maplibregl-ctrl-group) {
 		filter: invert(1);
 	}
 </style>

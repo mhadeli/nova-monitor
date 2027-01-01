@@ -39,16 +39,16 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 
 ## Design
 
-The look: a live dashboard. A status bar on top, a dark map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
+The look: a live dashboard. A status bar on top, a map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
 
 - **Layers:** grouped by topic, each with a checkbox, legend, age and source. Few are on at first
 - **Panels:** one per source, each with its age, totals, and every item with its trend. News leads with the newest; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
-- **Basemap:** always dark so the layers stand out, no points of interest clutter. Panels follow the visitor's light or dark theme, with a button to switch
-- **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark
+- **Basemap:** nearly white or nearly black so the layers stand out, no points of interest clutter. The map and panels follow the visitor's light or dark theme, with a switch to change it
+- **Color:** each layer has its own; categories stay apart for colorblind readers, and amounts use one hue from light to dark. Choosing a color in a legend makes it stand out on the map
 - **Type:** one family (Inter), tabular numerals for all numbers
 - **Numbers:** always with unit, date and source link; a sparkline beside every metric
-- **Layout:** 8px spacing grid; the sidebar of panels can be resized up to half the window, or closed; on phones the map comes first and the panels follow under it
+- **Layout:** 8px spacing grid; the sidebar of panels can be resized up to half the window, or closed to a labeled tab; on phones the map comes first and the panels follow under it
 - **States:** every layer has loading, empty, stale and failed states designed up front
 - **Motion:** only to show change (a new alert fades in); respects reduced-motion
 - **Access:** WCAG AA contrast, keyboard use for everything outside the map canvas, a text list alternative for each map layer
@@ -64,9 +64,12 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 |---|---|---|---|
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
+| Homes for sale | Realtor.com Economic Research CSV | Monthly | Download, credit with a link |
+| New development | Fairfax County zoning cases, Loudoun County data centers | Daily | County ArcGIS |
+| Federal office status | OPM | Each visit | No key, read by the browser |
 | Crime | Fairfax and Prince William county police, Loudoun Sheriff | Daily | Counted differently, don't compare |
 | Local news | GDELT, an open index of headlines | Hourly | No key, often busy |
-| Police and county news | Fairfax County Police and Loudoun County feeds | Hourly | RSS |
+| Police and county news | Fairfax County Police, Loudoun County and Falls Church feeds | Hourly | RSS |
 
 School results were built and then dropped in December 2026: they change once a year and don't fit a live dashboard. The code is in the Git history (branch `dashboard`).
 
@@ -196,7 +199,7 @@ The LLM can only make the brief read better. It cannot make it wrong, and its be
 
 ### Privacy
 
-- Crime is shown as counts per area and week, never as points
+- Crime is published as counts per area and week. The map spreads its dots evenly over the area, so a dot never marks a place
 - No names or exact addresses are stored from police data, including in `raw`
 - No accounts, no cookies, cookieless page counts only
 
@@ -325,7 +328,8 @@ nova-monitor/
 **Done when:** a new ArcGIS layer takes under an hour to add
 
 ### Phase 3: Civic records
-- [ ] Board meetings, zoning cases, data center tracker
+- [x] Fairfax zoning cases and Loudoun data centers
+- [ ] Board meetings, zoning cases elsewhere, votes on data centers
 - [ ] Add an API only when a feature needs one
 
 ## Success measures
@@ -347,7 +351,7 @@ nova-monitor/
 - Don't compare crime across counties without explaining differences
 - Don't invent a school score or ranking; show the state's rating and the numbers behind it
 - Don't publish property owner names, even though assessments include them
-- Don't publish names or exact addresses from police data; crime dots sit in the middle of their ZIP code or town
+- Don't publish names or exact addresses from police data; crime dots are spread evenly over their ZIP code or town
 - Don't store addresses that visitors search for
 - Link to news stories instead of copying them
 - Tell people to call 911 in an emergency
@@ -402,8 +406,8 @@ Every public source worth considering, grouped by topic. This is the backlog, no
 |---|---|---|---|---|---|
 | WMATA API | Rail and bus incidents, elevator outages | 2 min | Free key | events | 1 |
 | GTFS feeds: Fairfax Connector, ART, DASH, Loudoun Transit, OmniRide, VRE | Routes, stops, live delays where offered | Live / seasonal | Download | events, places | 2 |
-| VDOT / 511 Virginia | Road incidents, closures, work zones | Minutes | Request access | events | 2 |
-| Virginia crash data (VDOT / DMV) | Crashes by location and severity | Monthly | ArcGIS / download | metrics | 2 |
+| VDOT SmarterRoads | Road closures, work zones, incidents, toll prices | Minutes | Free account, a subscription per dataset | events | 2 |
+| Virginia crash data (VDOT / DMV) | Crashes by location and severity | Monthly | ArcGIS, reuse terms unclear: ask first | metrics | 2 |
 | VDOT traffic counts | Daily traffic volume by road | Yearly | Download | metrics | 2 |
 | FAA airport status | Delays at IAD and DCA | Minutes | No key | events | 2 |
 | Capital Bikeshare (GBFS) | Station locations and availability | 1 min | No key | places | 2 |
@@ -429,9 +433,11 @@ School ratings come from the state only. GreatSchools and Niche ratings are prop
 | Source | Gives | Updates | Access | Shape | Tier |
 |---|---|---|---|---|---|
 | Zillow Research | Home values, rents by ZIP | Monthly | Download | metrics | 1 |
+| Realtor.com Economic Research | Homes for sale, asking price, days on market by ZIP | Monthly | Download | metrics | 1 |
 | County real estate assessments | Assessed values, sales | Yearly / monthly | County ArcGIS hubs | metrics | 2 |
 | County building permits | New construction, renovations | Daily / weekly | County ArcGIS hubs | events | 2 |
-| County zoning and land use | Zoning districts, pending cases | Varies | County ArcGIS hubs | places, events | 2 |
+| Fairfax County zoning cases | Rezonings and special exceptions | Daily | ArcGIS | events | 1 |
+| County zoning and land use | Zoning districts, pending cases elsewhere | Varies | County ArcGIS hubs | places, events | 2 |
 | HUD Fair Market Rents and income limits | Rent benchmarks | Yearly | Free key | metrics | 2 |
 | FHFA House Price Index | Price trend by county and ZIP | Quarterly | Download | metrics | 2 |
 | Census Building Permits Survey | Housing units permitted | Monthly | Download | metrics | 2 |
@@ -491,7 +497,8 @@ School ratings come from the state only. GreatSchools and Niche ratings are prop
 |---|---|---|---|---|---|
 | FCC National Broadband Map | Internet providers and speeds by location | Twice a year | Download | metrics | 3 |
 | EIA | Power plants, substations | Yearly | Free key | places | 3 |
-| Data centers | Existing and proposed sites | Per meeting | No official list; built from zoning cases | places | 3 |
+| Loudoun County data centers | Sites with proposed buildings | Daily | ArcGIS | events | 1 |
+| Data centers elsewhere | Existing and proposed sites | Per meeting | No official list; built from zoning cases | places | 3 |
 | Water utility reports (Fairfax Water, Loudoun Water) | Drinking water quality | Yearly | PDF | documents | 3 |
 
 ### Parks and culture

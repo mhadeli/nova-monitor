@@ -14,9 +14,11 @@ Public information about Northern Virginia on one screen: a map with layers you 
 | Layer | Source | Updates |
 |---|---|---|
 | Local news | Local outlets, found through the [GDELT Project](https://www.gdeltproject.org/) | Hourly |
-| Police and county news | Fairfax County Police, Loudoun County | Hourly |
+| Police and county news | Fairfax County Police, Loudoun County, City of Falls Church | Hourly |
 | Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
-| Home values and rents | Zillow Research | Monthly, checked weekly |
+| Homes: values, rents and homes for sale | Zillow Research, Realtor.com | Monthly, checked weekly |
+| New development: larger zoning cases and planned data centers | Fairfax County, Loudoun County | Daily |
+| Federal offices open or closed | U.S. Office of Personnel Management | Each visit |
 
 ## How it works
 
@@ -33,7 +35,7 @@ flowchart LR
 2. **Store.** The records go into a database that knows the shape of every county and ZIP code, so each one gets its place.
 3. **Shape and test.** dbt builds one view per layer and tests it.
 4. **Publish.** Each view becomes a small file with its source, license and update time.
-5. **Show.** The site is static. It reads those files and never talks to the database.
+5. **Show.** The site is static. It reads those files and never talks to the database. Only the status of federal offices comes straight from its source.
 
 If a step fails, nothing is published: the last good file stays up and the site shows how old it is.
 
@@ -105,7 +107,7 @@ make web         # http://localhost:5173
 - Cities and towns with their own police are not in the county numbers, such as Fairfax City, Herndon, Vienna, Manassas and Leesburg.
 - The counties can't be compared. Fairfax and Prince William publish a row per offense. Loudoun publishes a written daily report that doesn't list everything and often names only the town.
 - Warrants, drunk driving, trespassing and similar minor offenses are left out.
-- Names and addresses are never stored. Dots are packed around the middle of a ZIP code or town, not where something happened.
+- Names and addresses are never stored. The police don't publish exact places, so the dots are spread evenly over their ZIP code or town. They show how many, not where, and fade out when you zoom in.
 
 **News**
 - Only headlines with a link, from the outlets listed in `pipelines/connectors/gdelt.py`. GDELT misses some stories and often turns requests away for a while.
@@ -114,11 +116,17 @@ make web         # http://localhost:5173
 
 **Homes**
 - Home values and rents are Zillow's estimates.
+- Homes for sale are last month's numbers from Realtor.com, by ZIP code. They are not listings.
+
+**New development**
+- Fairfax County: rezonings and special exceptions from the last year. Smaller cases and withdrawn ones are left out.
+- Loudoun County: data center sites with proposed buildings. Other projects there, and the other counties, are not covered.
 
 ## Data credits
 
-- **Public domain:** U.S. Census Bureau (boundaries)
-- **Crime reports and county news:** Fairfax County Police, Prince William County Police, Loudoun County Sheriff's Office, Loudoun County
+- **Public domain:** U.S. Census Bureau (boundaries), U.S. Office of Personnel Management (federal office status)
+- **Crime reports, county news and development:** Fairfax County, Fairfax County Police, Prince William County Police, Loudoun County Sheriff's Office, Loudoun County, City of Falls Church
 - **Headlines:** found through the [GDELT Project](https://www.gdeltproject.org/), owned by their publishers
 - **Home values and rents:** [Zillow Research](https://www.zillow.com/research/data/)
+- **Homes for sale:** [Realtor.com Economic Research](https://www.realtor.com/research/data/)
 - **Background map:** [Protomaps](https://protomaps.com) © [OpenStreetMap](https://openstreetmap.org/copyright) contributors

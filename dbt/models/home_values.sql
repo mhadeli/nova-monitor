@@ -1,4 +1,4 @@
--- Typical home value and rent by ZIP code, with the change over a year.
+-- Typical home value and rent by ZIP code, with the change over a year, and the homes for sale.
 -- The trends hold the value of each month in that year.
 with months as (
     select
@@ -31,6 +31,20 @@ by_zip as (
         jsonb_agg(round(value) order by period) filter (where metric = 'rent') as rent_trend
     from compared
     group by zip
+),
+
+listings as (
+    select
+        zip,
+        max(period) as listed_month,
+        max(value) filter (where metric = 'for_sale') as for_sale,
+        max(value) filter (where metric = 'asking_price') as asking_price,
+        max(value) filter (where metric = 'days_on_market') as days_on_market
+    from {{ source('realtor', 'metrics') }}
+    where
+        source = 'realtor'
+        and period = (select max(period) from {{ source('realtor', 'metrics') }} where source = 'realtor')
+    group by zip
 )
 
 select
@@ -43,7 +57,12 @@ select
     v.rent_trend,
     round(v.rent) as rent,
     round((100 * (v.rent / v.rent_last_year - 1))::numeric, 1) as rent_change,
+    l.listed_month,
+    l.for_sale,
+    l.asking_price,
+    l.days_on_market,
     z.geom
 from by_zip as v
 inner join {{ source('reference', 'zips') }} as z on v.zip = z.zip
+left join listings as l on v.zip = l.zip
 where v.home_value is not null

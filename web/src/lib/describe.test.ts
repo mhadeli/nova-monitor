@@ -49,6 +49,26 @@ test('home lines show the value or the rent, and stories name their source', () 
 	assert.equal(line.note, 'WTOP · 2 hours ago');
 });
 
+test('homes for sale say how many, for how much and how long', () => {
+	const home = { name: '22152', for_sale: 1, asking_price: 499_720, days_on_market: 38 };
+	const line = row({ key: 'homes', properties: home } as Item, now, 'for_sale');
+	assert.deepEqual([line.value, line.note], ['1 home', 'Asking $499,720 · 38 days on the market']);
+});
+
+test('the newest zoning case comes first, and data centers follow', () => {
+	const projects = [
+		{ title: 'B center', planned: 2, as_of: '2026-09-01' },
+		{ title: 'Old case', planned: null, as_of: '2026-02-01' },
+		{ title: 'A center', planned: 1, as_of: '2026-09-01' },
+		{ title: 'New case', planned: null, as_of: '2026-12-01' }
+	];
+	const layer = { features: projects.map((properties) => ({ properties })) } as unknown as Layer;
+	assert.deepEqual(
+		sorted(layer, 'development').map(({ properties }) => 'title' in properties && properties.title),
+		['New case', 'Old case', 'A center', 'B center']
+	);
+});
+
 test('trend lines go up when values do, and stay flat when they do not', () => {
 	assert.equal(points([1, 2], 10, 20), '0.0,20.0 10.0,0.0');
 	assert.equal(points([0, 0], 10, 20), '0.0,10.0 10.0,10.0');

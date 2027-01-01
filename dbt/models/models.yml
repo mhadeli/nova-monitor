@@ -24,6 +24,21 @@ models:
       - name: rent
         data_tests:
           - in_range: {arguments: {low: 500, high: 15000}}
+      - name: asking_price
+        data_tests:
+          - in_range: {arguments: {low: 50000, high: 20000000}}
+      - name: geom
+        data_tests: [not_null]
+
+  - name: development
+    description: Zoning cases in Fairfax County and data centers to come in Loudoun County
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: source_url
+        data_tests: [not_null]
       - name: geom
         data_tests: [not_null]
 

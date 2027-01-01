@@ -26,12 +26,16 @@
 	--crime-8: light-dark(#ec4647, #eb6263);
 	--crime-other: light-dark(#8a9296, #a3acb0);
 
-	/* Home values: one hue, from low to high. Only on the map, which is always dark. */
-	--home-1: #5643a0;
-	--home-2: #6f5ac4;
-	--home-3: #8b78e0;
-	--home-4: #a898ef;
-	--home-5: #cabff8;
+	/* New development, drawn as rings so they don't look like crime dots. */
+	--build-1: light-dark(#0079a8, #2a9fd0);
+	--build-2: light-dark(#c2410c, #e0702c);
+
+	/* Homes: one hue, from low to high. High stands out most, so the order flips with the theme. */
+	--home-1: light-dark(#aa9bec, #5643a0);
+	--home-2: light-dark(#907fe0, #6f5ac4);
+	--home-3: light-dark(#7561ce, #8b78e0);
+	--home-4: light-dark(#5944ae, #a898ef);
+	--home-5: light-dark(#3b2b80, #cabff8);
 
 	--font: 'Inter Variable', system-ui, sans-serif;
 	--text-tiny: 0.75rem;

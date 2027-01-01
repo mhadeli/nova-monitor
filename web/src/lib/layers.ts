@@ -24,6 +24,26 @@ export interface Home {
 	rent: number | null;
 	rent_change: number | null;
 	rent_trend?: number[] | null;
+	/** from a second source, so a ZIP code can lack these */
+	listed_month: string | null;
+	for_sale: number | null;
+	asking_price: number | null;
+	days_on_market: number | null;
+}
+
+/** A zoning case, or a data center with buildings to come. */
+export interface Project {
+	id: string;
+	title: string;
+	kind: 'Rezoning' | 'Special exception' | 'Data center';
+	status: string;
+	place: string;
+	/** when a case was filed, or when the county last counted the buildings */
+	as_of: string;
+	/** buildings, for data centers */
+	planned: number | null;
+	built: number | null;
+	source_url: string;
 }
 
 /** A headline. The story itself stays on the publisher's site. */
@@ -42,6 +62,7 @@ interface Properties {
 	homes: Home;
 	news: Story;
 	official: Story;
+	development: Project;
 }
 
 export type Key = keyof Properties;
@@ -62,13 +83,15 @@ export const PANELS: { key: Key; title: string; on?: boolean }[] = [
 	{ key: 'news', title: 'Local news' },
 	{ key: 'official', title: 'Police and county news' },
 	{ key: 'crime', title: 'Crime reports', on: true },
-	{ key: 'homes', title: 'Home values and rents', on: true }
+	{ key: 'homes', title: 'Homes', on: true },
+	{ key: 'development', title: 'New development', on: false }
 ];
 
 /** The home layer shows one of these at a time. Colors are names of tokens in tokens.css. */
 export const MEASURES = {
 	home_value: {
 		label: 'Home values',
+		month: 'month',
 		steps: [
 			{ from: 0, color: 'home-1', label: 'Under $500k' },
 			{ from: 500_000, color: 'home-2', label: '$500–650k' },
@@ -79,6 +102,7 @@ export const MEASURES = {
 	},
 	rent: {
 		label: 'Rents',
+		month: 'month',
 		steps: [
 			{ from: 0, color: 'home-1', label: 'Under $2,250' },
 			{ from: 2250, color: 'home-2', label: '$2,250–2,400' },
@@ -86,9 +110,26 @@ export const MEASURES = {
 			{ from: 2650, color: 'home-4', label: '$2,650–2,850' },
 			{ from: 2850, color: 'home-5', label: 'Over $2,850' }
 		]
+	},
+	for_sale: {
+		label: 'For sale',
+		month: 'listed_month',
+		steps: [
+			{ from: 0, color: 'home-1', label: 'Under 20 homes' },
+			{ from: 20, color: 'home-2', label: '20–39' },
+			{ from: 40, color: 'home-3', label: '40–59' },
+			{ from: 60, color: 'home-4', label: '60–79' },
+			{ from: 80, color: 'home-5', label: '80 or more' }
+		]
 	}
-};
+} as const;
 export type Measure = keyof typeof MEASURES;
+
+/** The two sorts of new development, each in its own color. */
+export const BUILDS = [
+	{ color: 'build-1', label: 'Zoning case, Fairfax' },
+	{ color: 'build-2', label: 'Data center, Loudoun' }
+];
 
 /** One item and its shape, if its layer has it. */
 export function find(layers: Layers, key: Key, id: string): (Item & Pick<Feature, 'geometry'>) | undefined {
