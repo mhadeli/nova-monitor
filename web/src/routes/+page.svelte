@@ -4,7 +4,7 @@
 	import { getLayer, getOffices } from '#lib/data.ts';
 	import { age } from '#lib/describe.ts';
 	import LayerList from '#lib/LayerList.svelte';
-	import { PANELS, type Key, type Layer, type Layers, type Measure } from '#lib/layers.ts';
+	import { AREAS, PANELS, type Key, type Layer, type Layers, type Measure } from '#lib/layers.ts';
 	import MeasureButtons from '#lib/MeasureButtons.svelte';
 	import Panel from '#lib/Panel.svelte';
 	import ThemeSwitch from '#lib/ThemeSwitch.svelte';
@@ -75,15 +75,26 @@
 		});
 	}
 
+	/** Crime and homes color the same ZIP codes, so showing one hides the other. */
+	function colorBy(area: Key | null) {
+		for (const key of AREAS) shown[key] = key === area;
+		highlight = null; // its layer may be gone
+	}
+
+	function show(key: Key) {
+		if (!AREAS.includes(key)) shown[key] = true;
+		else if (!shown[key]) colorBy(key);
+	}
+
 	/** Make one color stand out, or go back to normal if it already does. */
 	function pick(color: string, key?: Key) {
+		if (key) show(key);
 		highlight = highlight === color ? null : color;
-		if (key) shown[key] = true;
 		if (highlight) scrollTo({ top: 0 }); // on phones the map may be scrolled out of view
 	}
 
 	function choose(key: Key, id: string) {
-		shown[key] = true;
+		show(key);
 		chosen = { key, id };
 	}
 
@@ -164,7 +175,7 @@
 				bind:measure
 				{highlight}
 				onhighlight={pick}
-				onhide={() => (highlight = null)}
+				oncolorby={colorBy}
 			/>
 		</div>
 

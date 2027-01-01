@@ -14,6 +14,9 @@
 	--fresh: light-dark(#1a7f4b, #4cc38a);
 	--stale: light-dark(#c07a00, #e9a93a);
 
+	/* All crime reports together: calm, because more reports don't mean more danger. */
+	--crime-all: light-dark(#0e7c86, #45c4cf);
+
 	/* Crime types. No nine colors stay apart for every color-blind reader, so the name is always
 	   given too: in the legend, the panel and the pop-up. */
 	--crime-1: light-dark(#257de0, #338ced);
@@ -26,7 +29,7 @@
 	--crime-8: light-dark(#ec4647, #eb6263);
 	--crime-other: light-dark(#8a9296, #a3acb0);
 
-	/* New development, drawn as rings so they don't look like crime dots. */
+	/* New development, drawn as rings over the colored areas. */
 	--build-1: light-dark(#0079a8, #2a9fd0);
 	--build-2: light-dark(#c2410c, #e0702c);
 

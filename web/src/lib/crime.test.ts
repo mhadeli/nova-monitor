@@ -1,52 +1,34 @@
-import type { Polygon } from 'geojson';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dots, spread, totals } from './crime.ts';
-import type { Layer } from './layers.ts';
+import { ALL_CRIME, count, crimeShown, shades, totals } from './crime.ts';
+import type { Crime, Layer } from './layers.ts';
 
-/** A square with a square hole in its middle. */
-const area = (x: number): Polygon => ({
-	type: 'Polygon',
-	coordinates: [square(x, 0, 4), square(x + 1, 1, 2)]
-});
-const square = (x: number, y: number, size: number) => [
-	[x, y],
-	[x + size, y],
-	[x + size, y + size],
-	[x, y + size],
-	[x, y]
-];
-
-const crime = {
-	features: [
-		[['Theft', 2], ['Drugs', 1]],
-		[['Drugs', 4]]
-	].map((by_type, i) => ({ geometry: area(i * 10), properties: { id: `zip ${i}`, by_type } }))
-} as unknown as Layer<'crime'>;
+const area = (by_type: [string, number][]) =>
+	({ by_type, reports: by_type.reduce((sum, [, n]) => sum + n, 0) }) as Crime;
 
 test('crime totals add up across ZIP codes, largest first', () => {
-	assert.deepEqual(totals(crime), [['Drugs', 5], ['Theft', 2]]);
+	const areas = [area([['Theft', 2], ['Drugs', 1]]), area([['Drugs', 4]])];
+	const layer = { features: areas.map((properties) => ({ properties })) } as Layer<'crime'>;
+	assert.deepEqual(totals(layer), [['Drugs', 5], ['Theft', 2]]);
 });
 
-test('every crime report is one dot in the color of its type, and leads to its area', () => {
-	const all = dots(crime).features.map(({ properties }) => properties!);
-	assert.deepEqual(
-		all.map(({ color }) => color),
-		['crime-1', 'crime-1', 'crime-4', 'crime-4', 'crime-4', 'crime-4', 'crime-4']
-	);
-	assert.deepEqual([...new Set(all.map(({ id }) => id))], ['zip 0', 'zip 1']);
+test('an area counts everything, or only the chosen color', () => {
+	const place = area([['Theft', 5], ['Burglary', 2], ['Robbery', 1]]);
+	assert.equal(count(place, ALL_CRIME), 8);
+	assert.equal(count(place, 'crime-1'), 5);
+	assert.equal(count(place, 'crime-8'), 3, 'two types share a color');
+	assert.equal(count(place, 'crime-4'), 0);
 });
 
-test('dots are spread over the whole area, out of its holes, the same way every time', () => {
-	const points = spread(area(0), 60);
-	assert.equal(points.length, 60);
-	for (const [x, y] of points) {
-		assert.ok(x > 0 && x < 4 && y > 0 && y < 4);
-		assert.ok(!(x > 1 && x < 3 && y > 1 && y < 3), 'in the hole');
-	}
-	// a pile, or a gap, would leave some side of the square with far more or fewer
-	for (const side of [points.filter(([x]) => x < 1), points.filter(([, y]) => y > 3)]) {
-		assert.ok(side.length >= 15 && side.length <= 25, `${side.length} on one side`);
-	}
-	assert.deepEqual(spread(area(0), 60), points);
+test('only a crime color changes what the crime map shows', () => {
+	assert.equal(crimeShown(null), ALL_CRIME);
+	assert.equal(crimeShown('build-1'), ALL_CRIME);
+	assert.equal(crimeShown('crime-1'), 'crime-1');
+});
+
+test('shades say which numbers they stand for, and get stronger', () => {
+	assert.deepEqual(shades(ALL_CRIME).map(({ label }) => label), ['1–4', '5–9', '10–19', '20+']);
+	assert.deepEqual(shades('crime-1').map(({ label }) => label), ['1', '2–4', '5–9', '10+']);
+	const strengths = shades(ALL_CRIME).map(({ opacity }) => opacity);
+	assert.deepEqual(strengths, strengths.toSorted());
 });

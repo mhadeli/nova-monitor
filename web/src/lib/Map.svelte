@@ -6,8 +6,9 @@
 	import { Protocol } from 'pmtiles';
 	import { onMount, tick } from 'svelte';
 	import Details from './Details.svelte';
-	import { find, type Key } from './layers.ts';
-	import { AREAS, CLICKABLE, mapStyle, POINTS, type MapContent } from './mapStyle.ts';
+	import { hint } from './describe.ts';
+	import { AREAS, find, type Key } from './layers.ts';
+	import { CLICKABLE, mapStyle, POINTS, type MapContent } from './mapStyle.ts';
 
 	type Selection = { key: Key; id: string };
 
@@ -37,6 +38,11 @@
 	let index = $state(0);
 	const hit = $derived(hits[index]);
 	const item = $derived(hit && find(layers, hit.key, hit.id));
+	/** What the mouse is on. Touch screens have no such thing. */
+	let hover = $state.raw<(Selection & { x: number; y: number; flip: boolean }) | null>(null);
+	const hoverKey = $derived(hover?.key);
+	const hoverId = $derived(hover?.id);
+	const hovered = $derived(hoverKey && hoverId && !hits.length && find(layers, hoverKey, hoverId));
 	const style = () => mapStyle({ layers, measure, dark, highlight }, item?.geometry, token);
 
 	onMount(() => {
@@ -59,7 +65,15 @@
 			created.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
 			created.on('click', (event) => show(under(event.point), event.lngLat));
 			created.on('mousemove', (event) => {
-				created!.getCanvas().style.cursor = under(event.point).length ? 'pointer' : '';
+				const [first] = under(event.point);
+				created!.getCanvas().style.cursor = first ? 'pointer' : '';
+				const mouse = matchMedia('(hover: hover)').matches;
+				const { x, y } = event.point;
+				hover = first && mouse ? { ...first, x, y, flip: x > container.clientWidth / 2 } : null;
+			});
+			created.on('mouseout', () => (hover = null));
+			created.setMissingStyleImageResolver((id) => {
+				if (id.startsWith('hatch-')) created!.addImage(id, hatch(), { pixelRatio: 2 });
 			});
 			created.once('style.load', () => (map = created));
 		} catch {
@@ -72,6 +86,14 @@
 	// MapLibre compares the new style with the old one and changes only what differs.
 	$effect(() => {
 		map?.setStyle(style());
+	});
+
+	// Outline the area under the mouse.
+	$effect(() => {
+		if (!map || !hoverKey || !hoverId || !AREAS.includes(hoverKey)) return;
+		const area = { source: hoverKey, id: hoverId };
+		map.setFeatureState(area, { hover: true });
+		return () => map!.removeFeatureState(area);
 	});
 
 	// Something was chosen in a panel: go there and open it.
@@ -144,6 +166,19 @@
 		return { top: 24, left: wide ? 280 : 24, right: 48, bottom: 32 };
 	}
 
+	/** Stripes for areas without data. Three lines, so the squares join without a seam. */
+	function hatch(): ImageData {
+		const context = new OffscreenCanvas(12, 12).getContext('2d')!;
+		context.strokeStyle = token('ink-soft');
+		context.lineWidth = 1.5;
+		for (const x of [-6, 6, 18]) {
+			context.moveTo(x - 8, 14);
+			context.lineTo(x + 8, -2);
+		}
+		context.stroke();
+		return context.getImageData(0, 0, 12, 12);
+	}
+
 	function token(name: string): string {
 		// read through a real property, because light-dark() is only resolved there
 		container.style.color = `var(--${name})`;
@@ -152,6 +187,18 @@
 </script>
 
 <div class={['map', dark && 'dark']} bind:this={container} role="region" aria-label="Map of Northern Virginia"></div>
+{#if hover && hovered}
+	{const [name, value] = $derived(hint(hovered, now, measure, highlight))}
+	<!-- a shortcut for the mouse: the panels and pop-ups say the same -->
+	<p
+		class={['hint', hover.flip && 'flip']}
+		style:left="{hover.x}px"
+		style:top="{hover.y}px"
+		aria-hidden="true"
+	>
+		{name}{#if value}<strong>{value}</strong>{/if}
+	</p>
+{/if}
 {#if failed}
 	<p class="failed">This browser can't draw the map. Everything on it is in the panels.</p>
 {/if}
@@ -186,6 +233,31 @@
 		place-items: center;
 		padding: var(--space-4);
 		color: var(--ink-soft);
+	}
+
+	.hint {
+		position: absolute;
+		z-index: 1;
+		width: max-content;
+		max-width: 240px;
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: var(--ink);
+		color: var(--paper);
+		box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+		font-size: var(--text-tiny);
+		line-height: 1.35;
+		pointer-events: none;
+		translate: 14px 14px;
+	}
+
+	.hint.flip {
+		translate: calc(-100% - 14px) 14px;
+	}
+
+	.hint strong {
+		display: block;
+		font-size: var(--text-small);
 	}
 
 	.popup {

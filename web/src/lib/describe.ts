@@ -1,6 +1,6 @@
 /** What the panels say about a layer and the items in it. */
 
-import { NO_CRIME_DATA, totals } from './crime.ts';
+import { ALL_CRIME, count, CRIMES, crimeShown, NO_CRIME_DATA, totals } from './crime.ts';
 import { ago, clock, day, dollars, MINUTE, month, plural, yearly } from './format.ts';
 import { MEASURES, type Home, type Item, type Key, type Layer, type Measure } from './layers.ts';
 
@@ -14,17 +14,17 @@ export function age(layer: Layer, now: Date): { stale: boolean; label: string } 
 
 /** What a layer holds, in one line. */
 export function summary(key: Key, layer: Layer, measure: Measure): string {
-	const count = layer.features.length;
+	const items = layer.features.length;
 	const first = layer.features[0]?.properties;
 	if (!first) return 'Nothing reported';
 	if (key === 'crime') {
-		const reports = totals(layer as Layer<'crime'>).reduce((sum, [, count]) => sum + count, 0);
+		const reports = totals(layer as Layer<'crime'>).reduce((sum, [, n]) => sum + n, 0);
 		return `${plural(reports, 'report')} in 7 days. Each county counts in its own way, so don't compare them. ${NO_CRIME_DATA}`;
 	}
-	if (key === 'news') return `${plural(count, 'headline')} from the last 7 days`;
-	if (key === 'official') return `${plural(count, 'announcement')} from the last 14 days`;
+	if (key === 'news') return `${plural(items, 'headline')} from the last 7 days`;
+	if (key === 'official') return `${plural(items, 'announcement')} from the last 14 days`;
 	if (key === 'development') {
-		return `${plural(count, 'project')}: larger zoning cases in Fairfax County from the last year, and data centers planned in Loudoun County`;
+		return `${plural(items, 'project')}: larger zoning cases in Fairfax County from the last year, and data centers planned in Loudoun County`;
 	}
 	return `${MEASURES[measure].label}, ${month((first as Home)[MEASURES[measure].month]!)}`;
 }
@@ -68,6 +68,15 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 			return { name: title, note: `${outlet} · ${ago(observed_at, now)}`, value: '', source };
 		}
 	}
+}
+
+/** The name and number at the mouse. When the map shows one type of crime, so does this. */
+export function hint(item: Item, now: Date, measure: Measure, highlight: string | null): string[] {
+	const { name, value } = row(item, now, measure);
+	const color = crimeShown(highlight);
+	if (item.key !== 'crime' || color === ALL_CRIME) return [name, value];
+	const { types } = CRIMES.find((crime) => crime.color === color)!;
+	return [name, `${types.join(', ')}: ${count(item.properties, color)} of ${value}`];
 }
 
 /** The newest stories and zoning cases come first. Everything else is by name, so no place is ranked. */

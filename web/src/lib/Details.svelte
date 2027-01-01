@@ -25,8 +25,8 @@
 	<h3>{crime.name}</h3>
 	<p class="figure">{plural(crime.reports, 'report')}</p>
 	<p class="soft">
-		{day(crime.first_day)} to {day(crime.last_day)}, for the whole outlined area. The dots are spread
-		evenly over it, because the police don't publish where each one happened.
+		{day(crime.first_day)} to {day(crime.last_day)}, for the whole outlined area. The police don't
+		publish where each one happened.
 	</p>
 	<table>
 		<tbody>

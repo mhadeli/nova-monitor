@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { age, points, row, sorted, summary } from './describe.ts';
+import { age, hint, points, row, sorted, summary } from './describe.ts';
 import type { Item, Layer } from './layers.ts';
 
 const now = new Date('2026-12-28T20:00:00Z'); // 3:00 PM in Virginia
@@ -53,6 +53,16 @@ test('homes for sale say how many, for how much and how long', () => {
 	const home = { name: '22152', for_sale: 1, asking_price: 499_720, days_on_market: 38 };
 	const line = row({ key: 'homes', properties: home } as Item, now, 'for_sale');
 	assert.deepEqual([line.value, line.note], ['1 home', 'Asking $499,720 · 38 days on the market']);
+});
+
+test('the label at the mouse follows the type of crime on the map', () => {
+	const item = {
+		key: 'crime',
+		properties: { name: '22003 Annandale', reports: 26, by_type: [['Theft', 13], ['Drugs', 13]] }
+	} as Item;
+	const text = (highlight: string | null) => hint(item, new Date(), 'home_value', highlight);
+	assert.deepEqual(text(null), ['22003 Annandale', '26 reports']);
+	assert.deepEqual(text('crime-1'), ['22003 Annandale', 'Theft: 13 of 26 reports']);
 });
 
 test('the newest zoning case comes first, and data centers follow', () => {

@@ -128,7 +128,10 @@ def test_crime_departments_share_one_layer(run_job, sample, tmp_path, db):
     assert ("loudoun_sheriff", "Leesburg") in names
     assert ("prince_william_police", "22193 Woodbridge") in names
     assert ("fairfax_police", "22152 Springfield") in names
-    assert all("Polygon" in f["geometry"]["type"] for f in layer["features"]), "the whole area"
+    for feature in layer["features"]:
+        assert "Polygon" in feature["geometry"]["type"], "the whole area"
+        lon, lat = feature["properties"]["center"]
+        assert -78 < lon < -77 and 38.5 < lat < 39.4, "a place for its number"
 
 
 def test_home_values_show_the_change_over_a_year(run_job, sample, tmp_path):

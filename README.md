@@ -107,7 +107,7 @@ make web         # http://localhost:5173
 - Cities and towns with their own police are not in the county numbers, such as Fairfax City, Herndon, Vienna, Manassas and Leesburg.
 - The counties can't be compared. Fairfax and Prince William publish a row per offense. Loudoun publishes a written daily report that doesn't list everything and often names only the town.
 - Warrants, drunk driving, trespassing and similar minor offenses are left out.
-- Names and addresses are never stored. The police don't publish exact places, so the dots are spread evenly over their ZIP code or town. They show how many, not where, and fade out when you zoom in.
+- Names and addresses are never stored. The police don't publish exact places, so the map colors each whole ZIP code or town and writes its number of reports on it. Places with more people get more reports, so a stronger color doesn't mean less safe.
 
 **News**
 - Only headlines with a link, from the outlets listed in `pipelines/connectors/gdelt.py`. GDELT misses some stories and often turns requests away for a while.
