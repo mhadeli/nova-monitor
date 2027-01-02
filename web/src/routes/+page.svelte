@@ -91,8 +91,17 @@
 		if (highlight) scrollTo({ top: 0 }); // on phones the map may be scrolled out of view
 	}
 
+	/** Homes and population color the same ZIP codes, so one takes the place of the other. */
+	function takeTurns(key: Key) {
+		const other = key === 'homes' ? 'population' : key === 'population' ? 'homes' : undefined;
+		if (!other || !shown[key] || !shown[other]) return;
+		shown[other] = false;
+		clear(); // a color of the other one may be highlighted
+	}
+
 	function choose(key: Key, id: string) {
 		shown[key] = true;
+		takeTurns(key);
 		chosen = { key, id };
 	}
 
@@ -135,7 +144,7 @@
 	<title>NoVA Monitor: Northern Virginia on one screen</title>
 	<meta
 		name="description"
-		content="Local news, police and county news, crime reports, homes and new development for Northern Virginia on one screen, with a source for everything."
+		content="Local news, police and county news, crime reports, homes, population and new development for Northern Virginia on one screen, with a source for everything."
 	/>
 </svelte:head>
 
@@ -175,7 +184,11 @@
 				bind:roads
 				{highlight}
 				onhighlight={pick}
-				onswitch={clear}
+				years={loaded.population?.features[0]?.properties.years}
+				onswitch={(key) => {
+					clear();
+					takeTurns(key);
+				}}
 			/>
 		</div>
 

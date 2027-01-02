@@ -41,7 +41,7 @@ Search in version 1 matches ZIPs and place names from a list shipped with the si
 
 The look: a live dashboard. A status bar on top, a map as the main piece with its layer list on it, and a grid of panels beside it. Choosing a line in a panel shows it on the map.
 
-- **Layers:** each has a checkbox, legend, age and source. Crime and homes color the same areas, so when both are on, homes keep the color and crime becomes numbered badges. Areas without data are striped, so they don't look like zero
+- **Layers:** each has a checkbox, legend, age and source. Crime, homes and population color the same areas. Homes and population take turns, and when one of them is on, crime becomes numbered badges. Areas without data are striped, so they don't look like zero
 - **Panels:** one per source, each with its age, totals, and every item with its trend. News leads with the newest; places are listed by name, never ranked
 - **Pop-ups:** details, plain-language limits and the source. When things overlap, page through them
 - **Basemap:** all of Maryland, DC and Delaware with the near parts of Virginia and West Virginia, and no panning past it. Its roads can be switched off; nearly white or nearly black so the layers stand out, no points of interest clutter. The map and panels follow the visitor's light or dark theme, with a switch to change it
@@ -65,6 +65,7 @@ All tokens (colors, spacing, type sizes) live in one CSS file. A one-page mockup
 | Metro delays | WMATA API | 2 min | Free key |
 | Home values and rents | Zillow Research CSV | Monthly | Download |
 | Homes for sale | Realtor.com Economic Research CSV | Monthly | Download, credit with a link |
+| Population | Census Bureau, American Community Survey, 5-year estimates | Yearly | Download |
 | New development | Fairfax County zoning cases, Loudoun County data centers | Daily | County ArcGIS |
 | Federal office status | OPM | Each visit | No key, read by the browser |
 | Crime | Fairfax and Prince William county police, Loudoun Sheriff | Daily | Counted differently, don't compare |
@@ -461,7 +462,8 @@ School ratings come from the state only. GreatSchools and Niche ratings are prop
 
 | Source | Gives | Updates | Access | Shape | Tier |
 |---|---|---|---|---|---|
-| Census ACS | Population, income, commute, language, housing | Yearly | Free key | metrics | 2 |
+| Census ACS: population | Residents by ZIP | Yearly | Download | metrics | 1 |
+| Census ACS: the rest | Income, commute, language, housing | Yearly | Download, or an API with a free key | metrics | 2 |
 | BLS local unemployment (LAUS) | Unemployment by county | Monthly | Free key | metrics | 2 |
 | BLS employment and wages (QCEW) | Jobs and pay by industry | Quarterly | Download | metrics | 2 |
 | USAspending | Federal contracts and grants by county | Daily | No key | metrics | 2 |

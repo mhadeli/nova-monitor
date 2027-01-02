@@ -1,8 +1,8 @@
 /** What the panels say about a layer and the items in it. */
 
 import { ALL_CRIME, count, CRIMES, crimeShown, NO_CRIME_DATA, totals } from './crime.ts';
-import { ago, clock, day, dollars, MINUTE, month, plural, yearly } from './format.ts';
-import { MEASURES, type Home, type Item, type Key, type Layer, type Measure } from './layers.ts';
+import { ago, clock, day, dollars, MINUTE, month, number, plural, yearly } from './format.ts';
+import { MEASURES, type Home, type Item, type Key, type Layer, type Measure, type Residents } from './layers.ts';
 
 /** How old a layer is, and whether that is too old. */
 export function age(layer: Layer, now: Date): { stale: boolean; label: string } {
@@ -25,6 +25,9 @@ export function summary(key: Key, layer: Layer, measure: Measure): string {
 	if (key === 'official') return `${plural(items, 'announcement')} from the last 14 days`;
 	if (key === 'development') {
 		return `${plural(items, 'project')}: larger zoning cases in Fairfax County from the last year, and data centers planned in Loudoun County`;
+	}
+	if (key === 'population') {
+		return `Residents by ZIP code, average of ${(first as Residents).years}. The Census Bureau updates this once a year.`;
 	}
 	return `${MEASURES[measure].label}, ${month((first as Home)[MEASURES[measure].month]!)}`;
 }
@@ -55,6 +58,10 @@ export function row(item: Item, now: Date, measure: Measure): Row {
 			return measure === 'rent'
 				? { name: p.name, note: yearly(p.rent_change), value: dollars(p.rent ?? 0), trend: p.rent_trend }
 				: { name: p.name, note: yearly(p.home_value_change), value: dollars(p.home_value), trend: p.trend };
+		}
+		case 'population': {
+			const { name, years, population } = item.properties;
+			return { name, note: `Average of ${years}`, value: `${number(population)} people` };
 		}
 		case 'development': {
 			const { title, kind, place, status, planned } = item.properties;

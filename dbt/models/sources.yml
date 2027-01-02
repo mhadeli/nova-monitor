@@ -35,6 +35,10 @@ sources:
     schema: raw
     tables:
       - name: metrics
+  - name: census_population
+    schema: raw
+    tables:
+      - name: metrics
   - name: fairfax_zoning
     schema: raw
     tables:

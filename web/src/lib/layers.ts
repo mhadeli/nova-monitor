@@ -33,6 +33,16 @@ export interface Home {
 	days_on_market: number | null;
 }
 
+export interface Residents {
+	id: string;
+	name: string;
+	/** the estimate is an average over these, such as "2020–2024" */
+	years: string;
+	population: number;
+	/** the estimate can be this far off, up or down */
+	margin: number | null;
+}
+
 /** A zoning case, or a data center with buildings to come. */
 export interface Project {
 	id: string;
@@ -62,6 +72,7 @@ export interface Story {
 interface Properties {
 	crime: Crime;
 	homes: Home;
+	population: Residents;
 	news: Story;
 	official: Story;
 	development: Project;
@@ -86,11 +97,12 @@ export const PANELS: { key: Key; title: string; on?: boolean }[] = [
 	{ key: 'official', title: 'Police and county news' },
 	{ key: 'crime', title: 'Crime reports', on: true },
 	{ key: 'homes', title: 'Homes', on: false },
+	{ key: 'population', title: 'Population', on: false },
 	{ key: 'development', title: 'New development', on: false }
 ];
 
 /** These have a shape to outline. The others are points, or whole counties. */
-export const AREAS: Key[] = ['crime', 'homes'];
+export const AREAS: Key[] = ['crime', 'homes', 'population'];
 
 /** The home layer shows one of these at a time. Colors are names of tokens in tokens.css. */
 export const MEASURES = {
@@ -129,6 +141,14 @@ export const MEASURES = {
 	}
 } as const;
 export type Measure = keyof typeof MEASURES;
+
+export const RESIDENTS = [
+	{ from: 0, color: 'people-1', label: 'Under 10,000' },
+	{ from: 10_000, color: 'people-2', label: '10,000–19,999' },
+	{ from: 20_000, color: 'people-3', label: '20,000–29,999' },
+	{ from: 30_000, color: 'people-4', label: '30,000–39,999' },
+	{ from: 40_000, color: 'people-5', label: '40,000 or more' }
+];
 
 /** The two sorts of new development, each in its own color. */
 export const BUILDS = [

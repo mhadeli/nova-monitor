@@ -17,6 +17,7 @@ Public information about Northern Virginia on one screen: a map with layers you 
 | Police and county news | Fairfax County Police, Loudoun County, City of Falls Church | Hourly |
 | Crime reports | Fairfax County Police, Prince William County Police, Loudoun County Sheriff | Daily |
 | Homes: values, rents and homes for sale | Zillow Research, Realtor.com | Monthly, checked weekly |
+| Population by ZIP code | U.S. Census Bureau | Yearly, checked weekly |
 | New development: larger zoning cases and planned data centers | Fairfax County, Loudoun County | Daily |
 | Federal offices open or closed | U.S. Office of Personnel Management | Each visit |
 
@@ -107,7 +108,7 @@ make web         # http://localhost:5173
 - Cities and towns with their own police are not in the county numbers, such as Fairfax City, Herndon, Vienna, Manassas and Leesburg.
 - The counties can't be compared. Fairfax and Prince William publish a row per offense. Loudoun publishes a written daily report that doesn't list everything and often names only the town.
 - Warrants, drunk driving, trespassing and similar minor offenses are left out.
-- Names and addresses are never stored. The police don't publish exact places, so the map colors each whole ZIP code or town and writes its number of reports on it. When homes color the same places, the number sits on a badge instead. A 0 means the department published nothing for that place. Places with more people get more reports, so a stronger color doesn't mean less safe.
+- Names and addresses are never stored. The police don't publish exact places, so the map colors each whole ZIP code or town and writes its number of reports on it. When homes or population color the same places, the number sits on a badge instead. A 0 means the department published nothing for that place. Places with more people get more reports, so a stronger color doesn't mean less safe.
 
 **News**
 - Only headlines with a link, from the outlets listed in `pipelines/connectors/gdelt.py`. GDELT misses some stories and often turns requests away for a while.
@@ -118,13 +119,18 @@ make web         # http://localhost:5173
 - Home values and rents are Zillow's estimates.
 - Homes for sale are last month's numbers from Realtor.com, by ZIP code. They are not listings.
 
+**Population**
+- These are survey estimates averaged over five years, such as 2020–2024, so they run behind the newest buildings. Each one shows how far off it can be. In the smallest ZIP codes that is more than 20%.
+- The Census Bureau publishes new numbers about once a year, and the site picks them up by itself.
+- Homes and population color the same ZIP codes, so the map shows one of them at a time.
+
 **New development**
 - Fairfax County: rezonings and special exceptions from the last year. Smaller cases and withdrawn ones are left out.
 - Loudoun County: data center sites with proposed buildings. Other projects there, and the other counties, are not covered.
 
 ## Data credits
 
-- **Public domain:** U.S. Census Bureau (boundaries), U.S. Office of Personnel Management (federal office status)
+- **Public domain:** U.S. Census Bureau (boundaries, population), U.S. Office of Personnel Management (federal office status)
 - **Crime reports, county news and development:** Fairfax County, Fairfax County Police, Prince William County Police, Loudoun County Sheriff's Office, Loudoun County, City of Falls Church
 - **Headlines:** found through the [GDELT Project](https://www.gdeltproject.org/), owned by their publishers
 - **Home values and rents:** [Zillow Research](https://www.zillow.com/research/data/)

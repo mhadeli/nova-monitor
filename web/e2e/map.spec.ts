@@ -43,6 +43,17 @@ const home = {
 	}
 };
 
+const residents = {
+	geometry: { type: 'Polygon', coordinates: square(0.05) },
+	properties: {
+		id: 'population:20175',
+		name: '20175 Leesburg',
+		years: '2020–2024',
+		population: 34733,
+		margin: 1500
+	}
+};
+
 const project = {
 	geometry: { type: 'Point', coordinates: [-77.4, 38.9] },
 	properties: {
@@ -167,7 +178,7 @@ test('clicking the map lists everything at that spot', async ({ page }) => {
 test('says so when data is old', async ({ page }) => {
 	await open(page, { news: layer(45, [story]), homes: layer(3, [home]) });
 	await expect(page.getByText(/Not updated since/)).toBeVisible();
-	await expect(page.getByText('4 of 5 sources out of date')).toBeVisible(); // three have no file
+	await expect(page.getByText('5 of 6 sources out of date')).toBeVisible(); // four have no file
 });
 
 test('one source failing does not hide the other', async ({ page }) => {
@@ -202,6 +213,34 @@ test('home values switch to rents, then to homes for sale', async ({ page }) => 
 	await homes.getByRole('button', { name: 'For sale' }).click();
 	await expect(homes).toContainText('115 homes');
 	await expect(homes).toContainText('Asking $499,720');
+});
+
+test('population says its years, and takes turns with homes', async ({ page }) => {
+	await open(page, {
+		crime: layer(3, [crime]),
+		homes: layer(3, [home]),
+		population: layer(3, [residents])
+	});
+	await toggleLayers(page);
+	await layerBox(page, 'Homes').check();
+	await layerBox(page, 'Population').check();
+	await expect(layerBox(page, 'Homes')).not.toBeChecked();
+	await expect(layerBox(page, 'Crime reports')).toBeChecked(); // as numbers on top
+	const list = page.locator('.layers');
+	await expect(list).toContainText('Residents, average of 2020–2024');
+	const color = list.getByRole('button', { name: '30,000–39,999' });
+	await color.click();
+	await expect(color).toHaveAttribute('aria-pressed', 'true');
+
+	await choose(page, /20175 Leesburg.*\$700,000/); // in the panel, which turns its layer on
+	await expect(layerBox(page, 'Homes')).toBeChecked();
+	await expect(layerBox(page, 'Population')).not.toBeChecked();
+	await expect(list.locator('.faint')).toHaveCount(0); // nothing of the hidden layer stays highlighted
+
+	await choose(page, /20175 Leesburg.*34,733 people/);
+	await expect(popup(page)).toContainText('Average of 2020–2024');
+	await expect(popup(page)).toContainText('give or take 1,500');
+	await expect(layerBox(page, 'Homes')).not.toBeChecked();
 });
 
 test('choosing a type of crime shows only that, and choosing it again undoes it', async ({ page }) => {

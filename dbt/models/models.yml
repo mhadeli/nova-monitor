@@ -30,6 +30,18 @@ models:
       - name: geom
         data_tests: [not_null]
 
+  - name: population
+    description: Residents by ZIP code, averaged over five years
+    columns:
+      - name: id
+        data_tests: [unique, not_null]
+      - name: population
+        data_tests:
+          - not_null
+          - in_range: {arguments: {low: 0, high: 200000}}
+      - name: geom
+        data_tests: [not_null]
+
   - name: development
     description: Zoning cases in Fairfax County and data centers to come in Loudoun County
     columns:
