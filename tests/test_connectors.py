@@ -1,8 +1,11 @@
+from datetime import UTC, datetime
 from itertools import pairwise
 
+import httpx
 import pytest
 
 from pipelines.connectors import (
+    census_population,
     county_news,
     fairfax_police,
     fairfax_zoning,
@@ -118,6 +121,32 @@ def test_realtor_skips_empty_numbers(sample):
     assert len(realtor.parse(raw)) == 9
     raw[0]["median_days_on_market"] = ""
     assert len(realtor.parse(raw)) == 8
+
+
+def test_census_takes_the_newest_year_that_is_out():
+    def answer(request):
+        year = int(request.url.path.split("/")[4])
+        asked.append(year)
+        if year > this_year - 3:
+            return httpx.Response(401)  # announced, but not out yet
+        header = "GEO_ID|B01003_E001|B01003_M001"
+        rows = "0500000US51059|1147837|-555555555\n860Z200US22003|57755|2242\n860Z200US90210|9|9"
+        return httpx.Response(200, text=f"{header}\n{rows}")
+
+    asked = []
+    this_year = datetime.now(UTC).year
+    raw = census_population.fetch(httpx.Client(transport=httpx.MockTransport(answer)))
+    assert asked == [this_year - 1, this_year - 2, this_year - 3]
+    assert raw["year"] == this_year - 3
+    assert [row["GEO_ID"][-5:] for row in raw["rows"]] == ["22003"], "only ZIP codes around here"
+
+
+def test_census_skips_codes_for_no_number(sample):
+    raw = sample("census_population")
+    assert {str(m.period) for m in census_population.parse(raw)} == {"2024-12-31"}
+    everything = len(census_population.parse(raw))
+    raw["rows"][0]["B01003_M001"] = "-555555555"
+    assert len(census_population.parse(raw)) == everything - 1
 
 
 def test_zoning_leaves_out_withdrawn_cases_and_applicants(sample):

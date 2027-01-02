@@ -90,6 +90,18 @@ realtor:
   stale_after_minutes: 14400
   min_rows: 1000
 
+census_population:
+  name: U.S. Census Bureau
+  url: https://www.census.gov/programs-surveys/acs
+  license: Public domain
+  tables: [metrics]
+  model: population
+  layer: population
+  cron: "0 10 * * 1"  # new numbers once a year
+  every_hours: 168
+  stale_after_minutes: 14400
+  min_rows: 400
+
 fairfax_zoning:
   name: Fairfax County zoning cases
   url: https://plus.fairfaxcounty.gov/

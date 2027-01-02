@@ -17,7 +17,8 @@ export function ago(iso: string, now: Date): string {
 	return `${plural(Math.floor(minutes / DAY), 'day')} ago`;
 }
 
-export const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`;
+export const number = (value: number) => Math.round(value).toLocaleString('en-US');
+export const dollars = (value: number) => `$${number(value)}`;
 
 // Plain dates, such as 2026-12-21, have no time zone. Read and write them both in UTC.
 export const day = (date: string) =>

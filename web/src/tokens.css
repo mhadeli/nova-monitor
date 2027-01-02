@@ -40,6 +40,13 @@
 	--home-4: light-dark(#5944ae, #a898ef);
 	--home-5: light-dark(#3b2b80, #cabff8);
 
+	/* Population: the same idea in another hue. */
+	--people-1: light-dark(#e39a2d, #833f0b);
+	--people-2: light-dark(#c97412, #ad5910);
+	--people-3: light-dark(#a65105, #d67c1a);
+	--people-4: light-dark(#7a3200, #f5a63f);
+	--people-5: light-dark(#431600, #ffdc9a);
+
 	--font: 'Inter Variable', system-ui, sans-serif;
 	--text-tiny: 0.75rem;
 	--text-small: 0.8125rem;

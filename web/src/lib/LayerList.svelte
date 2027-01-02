@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { ALL_CRIME, CRIMES, crimeShown, NO_CRIME_DATA, shades } from './crime.ts';
-	import { BUILDS, MEASURES, PANELS, type Key, type Measure } from './layers.ts';
+	import { BUILDS, MEASURES, PANELS, RESIDENTS, type Key, type Measure } from './layers.ts';
 	import MeasureButtons from './MeasureButtons.svelte';
 
 	let {
@@ -10,6 +10,7 @@
 		measure = $bindable(),
 		level = $bindable(),
 		roads = $bindable(),
+		years,
 		highlight,
 		onhighlight,
 		onswitch
@@ -21,11 +22,13 @@
 		level: number | null;
 		/** whether the base map has its roads */
 		roads: boolean;
+		/** the years the population is an average of, once it is loaded */
+		years: string | undefined;
 		/** the color that stands out on the map */
 		highlight: string | null;
 		onhighlight: (color: string) => void;
 		/** a layer was switched on or off, and maybe what was highlighted in it */
-		onswitch: () => void;
+		onswitch: (key: Key) => void;
 	} = $props();
 
 	const crime = $derived(crimeShown(highlight));
@@ -86,7 +89,7 @@
 	{#each PANELS as { key, title, on } (key)}
 		{#if on !== undefined}
 			<section>
-				<label><input type="checkbox" bind:checked={shown[key]} onchange={onswitch} />{title}</label>
+				<label><input type="checkbox" bind:checked={shown[key]} onchange={() => onswitch(key)} />{title}</label>
 				{#if shown[key]}
 					{#if key === 'crime'}
 						{@render crimes()}
@@ -94,6 +97,13 @@
 						<MeasureButtons bind:measure />
 						<ul class="legend" aria-label="Highlight one color">
 							{#each MEASURES[measure].steps as { color, label } (color)}
+								{@render swatch(color, label, 'step')}
+							{/each}
+						</ul>
+					{:else if key === 'population'}
+						{#if years}<p class="soft">Residents, average of {years}</p>{/if}
+						<ul class="legend" aria-label="Highlight one color">
+							{#each RESIDENTS as { color, label } (color)}
 								{@render swatch(color, label, 'step')}
 							{/each}
 						</ul>

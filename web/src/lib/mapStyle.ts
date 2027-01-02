@@ -5,7 +5,7 @@ import type { Geometry } from 'geojson';
 import type { ExpressionSpecification as Expression, StyleSpecification } from 'maplibre-gl';
 import { count, COUNTED, crimeShown, levelOf, shades } from './crime.ts';
 import { dataUrl } from './data.ts';
-import { AREAS, BUILDS, MEASURES, type Key, type Layers, type Measure } from './layers.ts';
+import { AREAS, BUILDS, MEASURES, RESIDENTS, type Key, type Layers, type Measure } from './layers.ts';
 
 /** The layers a click can hit, from the top down: points, then the areas under them. */
 export const POINTS: Key[] = ['development'];
@@ -102,13 +102,19 @@ export function mapStyle(
 	const labels = base.findIndex(({ type }) => type === 'symbol');
 
 	// Each thing on the map knows the token of its color, which is also how a legend names it.
-	const [lowest, ...steps] = MEASURES[measure].steps;
-	const homeToken = [
-		'step',
-		['get', measure],
-		lowest.color,
-		...steps.flatMap((step) => [step.from, step.color])
-	] as unknown as Expression;
+	const shaded = [
+		{ id: 'homes', value: measure, steps: MEASURES[measure].steps },
+		{ id: 'population', value: 'population', steps: RESIDENTS }
+	].map(({ id, value, steps: [lowest, ...steps] }) => ({
+		id,
+		tokens: [lowest, ...steps],
+		token: [
+			'step',
+			['get', value],
+			lowest.color,
+			...steps.flatMap((step) => [step.from, step.color])
+		] as unknown as Expression
+	}));
 	const buildToken: Expression = [
 		'case',
 		['==', ['get', 'kind'], 'Data center'],
@@ -129,8 +135,8 @@ export function mapStyle(
 			? (['case', ['==', token, highlight], strong, faint] as unknown as Expression)
 			: usual;
 	const quiet = highlight && highlight !== crime ? 0.3 : 1;
-	// Homes need the same areas for their own color, so then crime is a badge on each
-	const badges = Boolean(layers.homes);
+	// Homes and population need the same areas for their own color, so then crime is a badge on each
+	const badges = Boolean(layers.homes || layers.population);
 	const crimes = (layers.crime?.features ?? []).map((f) => ({ ...f, n: count(f.properties, crime) }));
 	/** a value for each shade */
 	const byCount = <T>(value: (opacity: number, i: number) => T) =>
@@ -153,6 +159,7 @@ export function mapStyle(
 			},
 			areas: { type: 'geojson', data: dataUrl('areas.geojson') },
 			homes: { type: 'geojson', promoteId: 'id', data: layers.homes ?? EMPTY },
+			population: { type: 'geojson', promoteId: 'id', data: layers.population ?? EMPTY },
 			crime: {
 				type: 'geojson',
 				promoteId: 'id',
@@ -186,16 +193,16 @@ export function mapStyle(
 		},
 		layers: [
 			...base.slice(0, firstRoad),
-			{
-				id: 'homes',
-				type: 'fill',
-				source: 'homes',
+			...shaded.map(({ id, token, tokens }) => ({
+				id,
+				type: 'fill' as const,
+				source: id,
 				paint: {
-					'fill-color': paint(homeToken, [lowest, ...steps]),
-					'fill-opacity': stress(homeToken, 0.5, 0.8, 0.1), // .step in LayerList.svelte matches it
+					'fill-color': paint(token, tokens),
+					'fill-opacity': stress(token, 0.5, 0.8, 0.1), // .step in LayerList.svelte matches it
 					'fill-outline-color': color('paper')
 				}
-			},
+			})),
 			{
 				id: 'crime',
 				type: 'fill',

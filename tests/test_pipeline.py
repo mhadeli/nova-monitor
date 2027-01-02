@@ -9,6 +9,7 @@ import pytest
 
 from pipelines import runner
 from pipelines.connectors import (
+    census_population,
     county_news,
     fairfax_police,
     fairfax_zoning,
@@ -89,8 +90,9 @@ def test_a_source_is_due_when_its_time_has_passed_or_it_failed(db):
     ran("loudoun_sheriff", 20)
     ran("prince_william_police", 30)
     ran("prince_william_police", 0.1, ok=False)
-    for source in ("zillow", "realtor", "fairfax_zoning", "loudoun_data_centers"):
-        ran(source, 0)
+    for source in runner.SOURCES.keys() - {"gdelt", "county_news"}:
+        if not source.endswith(("police", "sheriff")):
+            ran(source, 0)
     assert due(NOW) == ["fairfax_police", "prince_william_police", "gdelt"]
 
 
@@ -165,6 +167,16 @@ def test_homes_for_sale_join_the_home_values(run_job, sample, tmp_path):
     [listed] = [row for row in sample("realtor") if row["postal_code"] == "22152"]
     assert homes["homes:22152"]["for_sale"] == int(listed["active_listing_count"])
     assert homes["homes:22152"]["listed_month"] == "2026-11-01"
+
+
+def test_population_says_which_years_it_is_for(run_job, sample, tmp_path):
+    assert run_job(census_population, sample("census_population")).success
+    features = published(tmp_path, "population")["features"]
+    areas = {f["properties"]["name"]: f["properties"] for f in features}
+    assert set(areas) == {"22003 Annandale", "20117 Middleburg"}, "not Richmond"
+    annandale = areas["22003 Annandale"]
+    assert (annandale["population"], annandale["margin"]) == (57755, 2242)
+    assert annandale["years"] == "2020–2024"
 
 
 def test_development_drops_cases_the_county_no_longer_lists(run_job, sample, tmp_path):

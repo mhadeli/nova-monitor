@@ -55,6 +55,14 @@ test('homes for sale say how many, for how much and how long', () => {
 	assert.deepEqual([line.value, line.note], ['1 home', 'Asking $499,720 · 38 days on the market']);
 });
 
+test('population always says which years it is for', () => {
+	const properties = { name: '22003 Annandale', years: '2020–2024', population: 57_755, margin: 2242 };
+	const line = row({ key: 'population', properties } as Item, now, 'rent');
+	assert.deepEqual([line.value, line.note], ['57,755 people', 'Average of 2020–2024']);
+	const people = { ...layer, features: [{ properties }] } as unknown as Layer;
+	assert.match(summary('population', people, 'rent'), /average of 2020–2024/);
+});
+
 test('the label at the mouse follows the type of crime on the map', () => {
 	const item = {
 		key: 'crime',

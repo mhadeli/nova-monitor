@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { crimeColor } from './crime.ts';
-	import { ago, day, dollars, month, plural, yearly } from './format.ts';
+	import { ago, day, dollars, month, number, plural, yearly } from './format.ts';
 	import type { Item, Layer } from './layers.ts';
 
 	let { item, layer, now }: { item: Item; layer: Layer; now: Date } = $props();
@@ -74,6 +74,15 @@
 			{i ? ' and ' : ''}<a href={url}>{name}</a>
 		{/each}
 	</p>
+{:else if item.key === 'population'}
+	{const residents = $derived(item.properties)}
+	<h3>{residents.name}</h3>
+	<p class="figure">{number(residents.population)} people</p>
+	<p class="soft">
+		Average of {residents.years}. It is an estimate from a survey{#if residents.margin}, give or take
+			{number(residents.margin)}{/if}.
+	</p>
+	<p class="source soft"><a href={source.url}>{source.name}</a></p>
 {:else if item.key === 'development'}
 	{const project = $derived(item.properties)}
 	<h3>{project.title}</h3>
