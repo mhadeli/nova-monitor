@@ -17,6 +17,7 @@
 	let measure = $state<Measure>('home_value');
 	let highlight = $state<string | null>(null); // the color chosen in a legend
 	let level = $state<number | null>(null); // the step chosen in the crime legend
+	let roads = $state(true);
 	let offices = $state.raw<Awaited<ReturnType<typeof getOffices>>>();
 	let side = $state(42); // the sidebar's width, in percent of the window
 	let sideOpen = $state(true);
@@ -165,12 +166,13 @@
 		<div class="map">
 			<!-- loaded separately, so the panels never wait for the map -->
 			{#await import('#lib/Map.svelte') then { default: Map }}
-				<Map layers={visible} {measure} {dark} {highlight} {level} {now} bind:chosen />
+				<Map layers={visible} {measure} {dark} {highlight} {level} {roads} {now} bind:chosen />
 			{/await}
 			<LayerList
 				bind:shown
 				bind:measure
 				bind:level
+				bind:roads
 				{highlight}
 				onhighlight={pick}
 				onswitch={clear}

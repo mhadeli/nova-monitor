@@ -18,6 +18,7 @@
 		dark,
 		highlight,
 		level,
+		roads,
 		now,
 		chosen = $bindable()
 	}: MapContent & {
@@ -51,7 +52,7 @@
 			.filter((item) => item !== undefined)
 			.map((item) => hint(item, now, measure, highlight))
 	);
-	const style = () => mapStyle({ layers, measure, dark, highlight, level }, item?.geometry, token);
+	const style = () => mapStyle({ layers, measure, dark, highlight, level, roads }, item?.geometry, token);
 
 	onMount(() => {
 		maplibre.setWorkerUrl(workerUrl);
