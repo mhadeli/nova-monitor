@@ -9,6 +9,7 @@
 		shown = $bindable(),
 		measure = $bindable(),
 		level = $bindable(),
+		roads = $bindable(),
 		highlight,
 		onhighlight,
 		onswitch
@@ -18,6 +19,8 @@
 		measure: Measure;
 		/** the step of the crime legend that stands out on the map */
 		level: number | null;
+		/** whether the base map has its roads */
+		roads: boolean;
 		/** the color that stands out on the map */
 		highlight: string | null;
 		onhighlight: (color: string) => void;
@@ -103,6 +106,9 @@
 			</section>
 		{/if}
 	{/each}
+	<section>
+		<label><input type="checkbox" bind:checked={roads} />Roads</label>
+	</section>
 </details>
 
 <style>

@@ -38,7 +38,8 @@ const FLAVORS = {
 		military: '#eceeec',
 		zoo: '#eceeec',
 		buildings: '#e2e5e4',
-		highway: '#cdd3d5',
+		highway: '#a9b4b9', // the way people find their place, so stronger than the streets
+		bridges_highway: '#a9b4b9',
 		major: '#d8dddf',
 		link: '#d8dddf',
 		minor_a: '#e1e5e6',
@@ -53,6 +54,8 @@ const FLAVORS = {
 	dark: {
 		...dark,
 		background: dark.earth,
+		highway: '#666e73',
+		bridges_highway: '#666e73',
 		boundaries: '#7b8496',
 		state_label: '#7d868b',
 		city_label: '#d3d8da',
@@ -69,10 +72,12 @@ export interface MapContent {
 	highlight: string | null;
 	/** the step of the crime legend that stands out, from 0 */
 	level: number | null;
+	/** the roads of the base map, with their names and signs */
+	roads: boolean;
 }
 
 export function mapStyle(
-	{ layers, measure, dark, highlight, level }: MapContent,
+	{ layers, measure, dark, highlight, level, roads }: MapContent,
 	/** the shape of the item whose pop-up is open */
 	open: Geometry | undefined,
 	/** turns the name of a token in tokens.css into its color */
@@ -85,7 +90,15 @@ export function mapStyle(
 	if (lines?.type === 'line') {
 		lines.paint = { ...lines.paint, 'line-width': ['case', ['<=', ['get', 'kind_detail'], 4], 1.25, 0.4] };
 	}
-	const roads = base.findIndex(({ id }) => id.startsWith('roads_tunnels'));
+	if (!roads) {
+		for (const layer of base) {
+			// the theme calls these roads too
+			if (/^roads_(?!rail|runway|taxiway|pier)/.test(layer.id)) {
+				Object.assign(layer, { layout: { ...layer.layout, visibility: 'none' } });
+			}
+		}
+	}
+	const firstRoad = base.findIndex(({ id }) => id.startsWith('roads_tunnels'));
 	const labels = base.findIndex(({ type }) => type === 'symbol');
 
 	// Each thing on the map knows the token of its color, which is also how a legend names it.
@@ -172,7 +185,7 @@ export function mapStyle(
 			}
 		},
 		layers: [
-			...base.slice(0, roads),
+			...base.slice(0, firstRoad),
 			{
 				id: 'homes',
 				type: 'fill',
@@ -219,7 +232,7 @@ export function mapStyle(
 				layout: { visibility: layers.crime && !badges ? 'visible' : 'none' },
 				paint: { 'fill-pattern': `hatch ${theme}`, 'fill-opacity': 0.5 }
 			},
-			...base.slice(roads, labels),
+			...base.slice(firstRoad, labels),
 			{
 				id: 'areas',
 				type: 'line',

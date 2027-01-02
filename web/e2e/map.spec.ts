@@ -113,6 +113,7 @@ test('every source has a panel, and choosing a line shows it on the map', async 
 	await toggleLayers(page);
 	await expect(layerBox(page, 'Crime reports')).toBeChecked();
 	await expect(layerBox(page, 'Homes')).not.toBeChecked();
+	await expect(layerBox(page, 'Roads')).toBeChecked();
 	await choose(page, /20175 Leesburg/);
 	await expect(popup(page)).toContainText('Typical home value');
 	await expect(layerBox(page, 'Homes')).toBeChecked();
